@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -301,12 +302,15 @@ func TestCreateAndPushTagUsesFetchedOriginMain(t *testing.T) {
 	gitRun(t, work, "update-ref", "refs/remotes/origin/main", old)
 
 	t.Chdir(work)
-	got, err := fetchOriginMain(context.Background())
+	got, dropped, err := syncOrigin(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got != tip {
-		t.Fatalf("fetchOriginMain = %s, want %s", got, tip)
+		t.Fatalf("syncOrigin = %s, want %s", got, tip)
+	}
+	if len(dropped) != 0 {
+		t.Fatalf("dropped = %v, want none", dropped)
 	}
 	head := strings.TrimSpace(gitRun(t, work, "rev-parse", "HEAD"))
 	if head == tip {
@@ -328,7 +332,7 @@ func TestCreateAndPushTagUsesFetchedOriginMain(t *testing.T) {
 	}
 }
 
-func TestFetchOriginMainUpdatesTipWhenATagWouldBeClobbered(t *testing.T) {
+func TestSyncOriginReplacesATagThatMovedOnOrigin(t *testing.T) {
 	bare := t.TempDir()
 	work := t.TempDir()
 	gitRun(t, bare, "init", "--bare", "-b", "main")
@@ -344,12 +348,115 @@ func TestFetchOriginMainUpdatesTipWhenATagWouldBeClobbered(t *testing.T) {
 	gitRun(t, work, "update-ref", "refs/remotes/origin/main", old)
 
 	t.Chdir(work)
-	got, err := fetchOriginMain(context.Background())
+	got, dropped, err := syncOrigin(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got != tip {
-		t.Fatalf("fetchOriginMain = %s, want %s", got, tip)
+		t.Fatalf("syncOrigin = %s, want %s", got, tip)
+	}
+	if len(dropped) != 0 {
+		t.Fatalf("dropped = %v, want none: origin still has v0.1.0", dropped)
+	}
+	local := strings.TrimSpace(gitRun(t, work, "rev-parse", "v0.1.0^{}"))
+	if local != tip {
+		t.Fatalf("local v0.1.0 = %s, want origin's %s", local, tip)
+	}
+}
+
+// A tag this clone made and never pushed, or one deleted on origin, outranks the release on
+// origin in git describe. The sync drops them so the version comes from origin alone.
+func TestSyncOriginDropsTagsOriginDoesNotHave(t *testing.T) {
+	bare := t.TempDir()
+	work := t.TempDir()
+	gitRun(t, bare, "init", "--bare", "-b", "main")
+	initRepo(t, work)
+	commitFile(t, work, "f", "a\n", "base")
+	gitRun(t, work, "remote", "add", "origin", bare)
+	gitRun(t, work, "push", "origin", "main")
+	gitRun(t, work, "tag", "v0.5.0")
+	gitRun(t, work, "push", "origin", "v0.5.0")
+	tip := commitFile(t, work, "f", "b\n", "feat: next (#3)")
+	gitRun(t, work, "push", "origin", "main")
+	gitRun(t, work, "tag", "v0.3.1")
+	gitRun(t, work, "tag", "v0.4.0")
+	gitRun(t, work, "push", "origin", "v0.4.0")
+	gitRun(t, bare, "tag", "-d", "v0.4.0")
+
+	t.Chdir(work)
+	got, dropped, err := syncOrigin(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != tip {
+		t.Fatalf("syncOrigin = %s, want %s", got, tip)
+	}
+	if want := []string{"v0.3.1", "v0.4.0"}; !slices.Equal(dropped, want) {
+		t.Fatalf("dropped = %v, want %v", dropped, want)
+	}
+	if tags := strings.Fields(gitRun(t, work, "tag", "--list")); !slices.Equal(tags, []string{"v0.5.0"}) {
+		t.Fatalf("tags = %v, want only origin's v0.5.0", tags)
+	}
+	current, baseline, err := versionAtTip(context.Background(), got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if baseline != "v0.5.0" || current.String() != "v0.5.0" {
+		t.Fatalf("version = %s baseline %q, want the release on origin", current, baseline)
+	}
+}
+
+func TestLatestReleasedIgnoresTagsOffMainAndNonVersions(t *testing.T) {
+	dir := t.TempDir()
+	initRepo(t, dir)
+	commitFile(t, dir, "base", "base\n", "base")
+	gitRun(t, dir, "tag", "v0.2.0")
+	gitRun(t, dir, "tag", "sal/license-signing-key")
+	gitRun(t, dir, "checkout", "-b", "side")
+	commitFile(t, dir, "side", "side\n", "side only")
+	gitRun(t, dir, "tag", "v9.9.9")
+	gitRun(t, dir, "checkout", "main")
+	tip := commitFile(t, dir, "mainline", "main\n", "main only")
+
+	t.Chdir(dir)
+	got, err := latestReleased(context.Background(), tip)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.String() != "v0.2.0" {
+		t.Fatalf("latestReleased = %s, want v0.2.0", got)
+	}
+}
+
+func TestGuardNextVersionRefusesADowngrade(t *testing.T) {
+	cases := []struct {
+		next, released string
+		wantErr        bool
+	}{
+		{next: "v0.5.1", released: "v0.5.0"},
+		{next: "v0.6.0", released: "v0.5.0"},
+		{next: "v1.0.0", released: "v0.5.0"},
+		{next: "v0.0.1", released: "v0.0.0"},
+		{next: "v0.3.2", released: "v0.5.0", wantErr: true},
+		{next: "v0.5.0", released: "v0.5.0", wantErr: true},
+	}
+	for _, tc := range cases {
+		next, err := parseVersion(tc.next)
+		if err != nil {
+			t.Fatal(err)
+		}
+		released, err := parseVersion(tc.released)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = guardNextVersion(next, released)
+		if tc.wantErr != (err != nil) {
+			t.Errorf("guardNextVersion(%s, %s) error = %v, want error %v", tc.next, tc.released, err, tc.wantErr)
+			continue
+		}
+		if tc.wantErr && !strings.Contains(err.Error(), tc.released) {
+			t.Errorf("error = %v, want it to name %s", err, tc.released)
+		}
 	}
 }
 

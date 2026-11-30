@@ -194,24 +194,60 @@ func requireGitHubOrigin(ctx context.Context) error {
 	return nil
 }
 
-// fetchOriginMain updates origin/main and returns that tip's SHA.
-// The release tags this SHA, so a stale checkout is not what gets released.
-// Tags that point at the fetched history come along with the branch. Asking for every
-// remote tag would fail the command when one local tag would be overwritten, after
-// origin/main had already moved.
-func fetchOriginMain(ctx context.Context) (string, error) {
-	if err := runGit(ctx, "fetch", "origin", releaseBaseBranch); err != nil {
-		return "", fmt.Errorf("failed to fetch origin/main: %w", err)
+// syncOrigin updates origin/main and origin's tags, then returns that tip's SHA and the local
+// tags it dropped. The release tags this SHA, so a stale checkout is not what gets released.
+//
+// A local tag cannot say which version is out: git describe takes any tag near the tip, and
+// that includes one this clone made and never pushed or one somebody moved on origin. So
+// origin's tags replace the local ones (--force) and local tags origin does not have are
+// dropped (--prune-tags). --prune-tags prunes only the refspecs the fetch asks for, so this
+// passes none and lets the remote's configured branches decide; naming "main" here would keep
+// the stale tags.
+func syncOrigin(ctx context.Context) (tip string, dropped []string, err error) {
+	before, err := localTags(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	if err := runGit(ctx, "fetch", "--prune", "--prune-tags", "--tags", "--force", "origin"); err != nil {
+		return "", nil, fmt.Errorf("failed to fetch origin: %w", err)
 	}
 	out, err := gitOutput(ctx, "rev-parse", "origin/"+releaseBaseBranch)
 	if err != nil {
-		return "", fmt.Errorf("failed to resolve origin/main: %w", err)
+		return "", nil, fmt.Errorf("failed to resolve origin/%s: %w", releaseBaseBranch, err)
 	}
-	tip := strings.TrimSpace(out)
+	tip = strings.TrimSpace(out)
 	if tip == "" {
-		return "", errors.New("origin/main resolved to an empty revision")
+		return "", nil, fmt.Errorf("origin/%s resolved to an empty revision", releaseBaseBranch)
 	}
-	return tip, nil
+	after, err := localTags(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	return tip, missingTags(before, after), nil
+}
+
+// localTags lists this repository's tag names.
+func localTags(ctx context.Context) ([]string, error) {
+	out, err := gitOutput(ctx, "tag", "--list")
+	if err != nil {
+		return nil, fmt.Errorf("list tags: %w", err)
+	}
+	return strings.Fields(out), nil
+}
+
+// missingTags returns the names in before that after no longer has, keeping their order.
+func missingTags(before, after []string) []string {
+	kept := make(map[string]struct{}, len(after))
+	for _, name := range after {
+		kept[name] = struct{}{}
+	}
+	missing := make([]string, 0, len(before))
+	for _, name := range before {
+		if _, ok := kept[name]; !ok {
+			missing = append(missing, name)
+		}
+	}
+	return missing
 }
 
 // commitsSince lists first-parent commits reachable from tip and not from baseline.
