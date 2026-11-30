@@ -4,11 +4,11 @@ go = "1.27.4"
 golangci-lint = "2.15.0"
 
 # Infrastructure
-awscli = { version = "2.42.1", symlink_bins = "true" }
+awscli = { version = "2.42.5", symlink_bins = "true" }
 goreleaser = "2.20.3"
 
 # Markdown
-oxfmt = "0.79.0"
+oxfmt = "0.80.0"
 
 [settings]
 experimental = true
