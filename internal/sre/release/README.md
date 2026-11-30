@@ -47,20 +47,28 @@ The above will generate a git tag and trigger your release if it is coupled with
 
 GitHub auth is required (`gh auth login` or `GITHUB_TOKEN`). `origin` must be a github.com remote.
 
+Local tags are not consulted. Before anything else the tool makes them match `origin`: a tag that moved upstream is
+updated, and a local tag `origin` does not have is deleted with a warning, because `git describe` would otherwise take
+it as the latest release. Local tags are not backed up, so keep a tag you need on origin.
+
 Before confirmation the tool lists commits on `origin/main` since the previous tag. See [PR preview](#pr-preview) for
 what is included.
 
 #### PR preview
 
-Before you confirm the tag, the tool fetches `origin/main` and prints the commits on that tip.
+Before you confirm the tag, the tool fetches `origin/main` and its tags, then prints the commits on that tip.
 
 - **With an existing tag:** `git log <tag>..origin/main --first-parent`. The tag is the latest tag on the first-parent
-  history of `origin/main`.
+  history of `origin/main`, as tagged on origin.
 - **No tags yet:** heading `all history` — the full first-parent history of `origin/main`.
 
 Squash-merge subjects that end in `(#N)` are shown with that pull request's title and author, loaded in one GitHub
 request. A commit without that suffix is listed as itself (short SHA, git author, and subject). The new tag is created
 on the fetched `origin/main` tip, including when the checked-out branch is behind.
+
+The tool refuses to tag a version that is not higher than one already tagged on `origin/main`'s history. An out-of-order
+tag, such as a lower version on a newer commit, would otherwise make the next version land behind a release that already
+happened, and only a person can decide which tag is wrong.
 
 **Not included:** commits that are not on the first-parent history of `origin/main`, such as commits that only exist on
 a merged side branch.

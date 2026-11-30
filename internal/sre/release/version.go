@@ -19,6 +19,17 @@ func (v version) String() string {
 	return fmt.Sprintf("v%d.%d.%d", v.Major, v.Minor, v.Patch)
 }
 
+// isAfter reports whether v is a higher version than other.
+func (v version) isAfter(other version) bool {
+	if v.Major != other.Major {
+		return v.Major > other.Major
+	}
+	if v.Minor != other.Minor {
+		return v.Minor > other.Minor
+	}
+	return v.Patch > other.Patch
+}
+
 type bumpType int
 
 const (
@@ -66,6 +77,27 @@ func describeFoundNoTag(err error) bool {
 		strings.Contains(msg, "No tags can describe")
 }
 
+// latestReleased returns the highest version tagged anywhere on tip's history. Tags whose names
+// are not versions, such as a key's name, are ignored, and so is a tag on a branch main never
+// merged: it was never released from main.
+func latestReleased(ctx context.Context, tip string) (version, error) {
+	out, err := gitOutput(ctx, "tag", "--merged", tip, "--list")
+	if err != nil {
+		return version{}, fmt.Errorf("list tags merged into %s: %w", tip, err)
+	}
+	var latest version
+	for _, name := range strings.Fields(out) {
+		v, err := parseVersion(name)
+		if err != nil {
+			continue
+		}
+		if v.isAfter(latest) {
+			latest = v
+		}
+	}
+	return latest, nil
+}
+
 func parseVersion(tag string) (version, error) {
 	tag = strings.TrimPrefix(tag, "v")
 	parts := strings.Split(tag, ".")
@@ -102,6 +134,17 @@ func bump(v version, bump bumpType) version {
 	default:
 		return v
 	}
+}
+
+// guardNextVersion refuses a next version that is not above one already tagged on main's
+// history. An out-of-order tag, such as a lower version pushed onto a newer commit, makes
+// versionAtTip report the lower number, so the next patch would land behind a release that
+// already happened. Which tag is wrong is a decision only a person can make.
+func guardNextVersion(next, released version) error {
+	if next.isAfter(released) {
+		return nil
+	}
+	return fmt.Errorf("origin already tags %s on main's history, so %s would be behind a released version: remove the out-of-order tag on origin, or create the tag you want by hand", released, next)
 }
 
 // parseBumpType parses a --bump value. major needs allowMajorVersionBump in the config.

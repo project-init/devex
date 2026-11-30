@@ -74,6 +74,9 @@ func run(ctx context.Context, u *ui.UI, f flags) error {
 	if err != nil {
 		return err
 	}
+	for _, tag := range rel.dropped {
+		u.Warn("dropped local tag %s: origin does not have it", tag)
+	}
 
 	suggested, breakingBlocked := suggestBump(rel.lines, allowMajor)
 	if breakingBlocked {
@@ -96,6 +99,9 @@ func run(ctx context.Context, u *ui.UI, f flags) error {
 		}
 	}
 	next := bump(rel.current, selected)
+	if err := guardNextVersion(next, rel.released); err != nil {
+		return err
+	}
 	out := releaseJSON{
 		CurrentVersion: rel.current.String(),
 		NextVersion:    next.String(),
@@ -163,22 +169,28 @@ func validateFlags(u session, f flags, allowMajor bool) (bumpType, error) {
 	return selected, nil
 }
 
-// pendingRelease is origin/main's tip, its current version, and the commits since that version.
+// pendingRelease is origin/main's tip, its current version, the highest version it already
+// tags, the local tags the sync dropped, and the commits since the current version.
 type pendingRelease struct {
 	tip      string
 	baseline string
 	current  version
+	released version
+	dropped  []string
 	lines    []releaseLine
 }
 
 func loadRelease(ctx context.Context, u *ui.UI, token string) (pendingRelease, error) {
 	var rel pendingRelease
-	err := u.Spin(ctx, "Fetching origin/main and its pull requests", func(ctx context.Context) error {
+	err := u.Spin(ctx, "Fetching origin/main, its tags, and its pull requests", func(ctx context.Context) error {
 		var err error
-		if rel.tip, err = fetchOriginMain(ctx); err != nil {
+		if rel.tip, rel.dropped, err = syncOrigin(ctx); err != nil {
 			return err
 		}
 		if rel.current, rel.baseline, err = versionAtTip(ctx, rel.tip); err != nil {
+			return err
+		}
+		if rel.released, err = latestReleased(ctx, rel.tip); err != nil {
 			return err
 		}
 		rel.lines, err = releaseCommitLines(ctx, token, rel.tip, rel.baseline)
