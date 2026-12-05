@@ -63,6 +63,20 @@ An item with a `task`, `feature`, or `defect` beneath it, such as an initiative,
 none. Name one on it only when all the work beneath it lands there; validation rejects a mismatch. A `research` item may
 name one when it concerns a single repository.
 
+## Estimates
+
+Estimate the expected effort for AI plus human work: an agent writes the change and a person reviews it. Estimate what
+the work should take, not a padded worst case. Padding is what makes small tasks show as days.
+
+- A single-PR item is estimated in hours, with `unit: hours`.
+- Once an item's total passes 8 hours, express it in days, rounded up to the next half day: 1, 1.5, 2, 2.5 days. Epics
+  and other multi-PR items use days this way.
+- Use weeks only when the work really spans weeks.
+- Calibrate with examples: a small documentation or configuration tweak is 1 hour, not 1 day; a change to one function
+  with its tests is a few hours.
+- When you are unsure, split the item and estimate the parts. Put what you cannot yet size in a `research` item rather
+  than inflating the estimate of an implementation task.
+
 ## Rules
 
 - Write `discovery.id` as lowercase letters and digits separated by single hyphens. Jira publishes it as a label, and
@@ -82,7 +96,7 @@ name one when it concerns a single repository.
   dependency as a real blocking link, so an initiative would block its own child.
 - Reserve `depends_on` for work that must finish first. Do not restate hierarchy, related context, or reading order.
 - Express verifiable completion conditions in `acceptance_criteria`.
-- Use `points`, `hours`, `days`, or `weeks` for estimates.
+- Use `points`, `hours`, `days`, or `weeks` for estimates, following the Estimates section above.
 - Represent consequential unknowns as `research` items instead of hiding them in implementation tasks.
 
 The CLI validates structure and graph integrity. Provider planning decides how the neutral graph maps to Jira or GitHub.

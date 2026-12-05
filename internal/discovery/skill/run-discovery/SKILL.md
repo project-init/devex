@@ -87,11 +87,11 @@ The CLI creates `<directory>/<YYYY-MM-DD>-<slug>/`, prints its path, and uses th
 `2026-11-21-audit-logs`, so each iteration publishes its own issues and leaves earlier ones untouched.
 
 Populate `discovery.md` using the accepted design and populate `work-breakdown.yaml` using
-[references/work-breakdown.md](references/work-breakdown.md). Read `default_labels` from the discovery configuration
-(`.sre/discovery.yaml` unless `--config` selected another file) and include every configured default on every work item,
-merging them with item-specific labels without duplicates. The CLI seeds its starter items with these defaults. If the
-CLI is unavailable, use the templates in `assets/` as fallbacks, apply the defaults manually, and follow the same dated
-layout and `discovery.id` rule.
+[references/work-breakdown.md](references/work-breakdown.md), estimating effort as its Estimates section describes. Read
+`default_labels` from the discovery configuration (`.sre/discovery.yaml` unless `--config` selected another file) and
+include every configured default on every work item, merging them with item-specific labels without duplicates. The CLI
+seeds its starter items with these defaults. If the CLI is unavailable, use the templates in `assets/` as fallbacks,
+apply the defaults manually, and follow the same dated layout and `discovery.id` rule.
 
 ### Give each ticket one repository
 
