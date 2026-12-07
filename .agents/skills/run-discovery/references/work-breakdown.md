@@ -28,7 +28,7 @@ items:
     labels: [security]
     estimate:
       value: 1
-      unit: weeks
+      unit: days
 
   - id: WI-002
     kind: task
@@ -37,6 +37,9 @@ items:
     title: Serve audit events
     description: Add the endpoint that searches audit events.
     depends_on: [WI-001]
+    estimate:
+      value: 4
+      unit: hours
 
   - id: WI-003
     kind: task
@@ -45,6 +48,9 @@ items:
     title: Show audit events to administrators
     description: Add the audit page that calls the new endpoint.
     depends_on: [WI-002]
+    estimate:
+      value: 4
+      unit: hours
 ```
 
 ## One ticket per repository
@@ -62,6 +68,22 @@ the next.
 An item with a `task`, `feature`, or `defect` beneath it, such as an initiative, spans their repositories and needs
 none. Name one on it only when all the work beneath it lands there; validation rejects a mismatch. A `research` item may
 name one when it concerns a single repository.
+
+## Estimates
+
+Estimate the expected effort for an agent writing the change and a person reviewing it, not a padded worst case. Padding
+turns hour-long tasks into day-long tickets.
+
+- Estimate work of up to 8 hours in `hours`. Most single-PR items land here; a single PR past 8 hours usually hides two,
+  so split it.
+- Past 8 hours, switch to `days` and round up to the next half day: 9 to 12 hours is 1.5 days, and 13 to 16 hours is 2
+  days. Epics and other multi-PR items usually land here.
+- Use `weeks` only when the work spans weeks.
+- Use `points` only when the user asks for them.
+- Calibrate against these: a documentation or configuration tweak is 1 hour, not 1 day; a change to one function with
+  its tests is 2 to 4 hours.
+- When you are unsure, split the item and estimate the parts. Put what you cannot yet size in a `research` item rather
+  than inflating the estimate of an implementation task.
 
 ## Rules
 
@@ -82,7 +104,7 @@ name one when it concerns a single repository.
   dependency as a real blocking link, so an initiative would block its own child.
 - Reserve `depends_on` for work that must finish first. Do not restate hierarchy, related context, or reading order.
 - Express verifiable completion conditions in `acceptance_criteria`.
-- Use `points`, `hours`, `days`, or `weeks` for estimates.
+- Use `points`, `hours`, `days`, or `weeks` for estimates, following the Estimates section above.
 - Represent consequential unknowns as `research` items instead of hiding them in implementation tasks.
 
 The CLI validates structure and graph integrity. Provider planning decides how the neutral graph maps to Jira or GitHub.

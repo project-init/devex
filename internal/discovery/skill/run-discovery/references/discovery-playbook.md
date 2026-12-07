@@ -51,7 +51,8 @@ not jeopardize the proposed direction. An unknown the user has never seen does n
 - Take newly discovered decisions to the user rather than filing them in the bundle or a pull request body.
 - Avoid filling template sections with invented facts.
 - Use concise bullets for benefits, considerations, alternatives, assumptions, and unknowns.
-- Keep dates and estimates qualified when evidence is weak.
+- Keep dates qualified when evidence is weak. Estimate effort as the Estimates section of
+  [work-breakdown.md](work-breakdown.md) describes.
 - Stop exploring when additional detail would not change the decision or work breakdown.
 
 ## Common failure
