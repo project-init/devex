@@ -28,7 +28,7 @@ items:
     labels: [security]
     estimate:
       value: 1
-      unit: weeks
+      unit: days
 
   - id: WI-002
     kind: task
@@ -37,6 +37,9 @@ items:
     title: Serve audit events
     description: Add the endpoint that searches audit events.
     depends_on: [WI-001]
+    estimate:
+      value: 4
+      unit: hours
 
   - id: WI-003
     kind: task
@@ -45,6 +48,9 @@ items:
     title: Show audit events to administrators
     description: Add the audit page that calls the new endpoint.
     depends_on: [WI-002]
+    estimate:
+      value: 4
+      unit: hours
 ```
 
 ## One ticket per repository
@@ -65,15 +71,17 @@ name one when it concerns a single repository.
 
 ## Estimates
 
-Estimate the expected effort for AI plus human work: an agent writes the change and a person reviews it. Estimate what
-the work should take, not a padded worst case. Padding is what makes small tasks show as days.
+Estimate the expected effort for an agent writing the change and a person reviewing it, not a padded worst case. Padding
+turns hour-long tasks into day-long tickets.
 
-- A single-PR item is estimated in hours, with `unit: hours`.
-- Once an item's total passes 8 hours, express it in days, rounded up to the next half day: 1, 1.5, 2, 2.5 days. Epics
-  and other multi-PR items use days this way.
-- Use weeks only when the work really spans weeks.
-- Calibrate with examples: a small documentation or configuration tweak is 1 hour, not 1 day; a change to one function
-  with its tests is a few hours.
+- Estimate work of up to 8 hours in `hours`. Most single-PR items land here; a single PR past 8 hours usually hides two,
+  so split it.
+- Past 8 hours, switch to `days` and round up to the next half day: 9 to 12 hours is 1.5 days, and 13 to 16 hours is 2
+  days. Epics and other multi-PR items usually land here.
+- Use `weeks` only when the work spans weeks.
+- Use `points` only when the user asks for them.
+- Calibrate against these: a documentation or configuration tweak is 1 hour, not 1 day; a change to one function with
+  its tests is 2 to 4 hours.
 - When you are unsure, split the item and estimate the parts. Put what you cannot yet size in a `research` item rather
   than inflating the estimate of an implementation task.
 

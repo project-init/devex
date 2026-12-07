@@ -32,6 +32,6 @@ items:
     labels:{{ .DefaultLabelsYAML }}
     estimate:
       value: 1
-      # Expected effort with AI plus human review. Hours for a single PR; days in half-day steps past 8 hours.
+      # Expected effort for an agent plus a reviewer: hours up to 8, then days in half-day steps.
       # Supported units: points, hours, days, weeks.
-      unit: weeks
+      unit: days
