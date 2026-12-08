@@ -1,6 +1,7 @@
 # Dependencies
 
-Upgrade mise tools, Go modules, and Buf dependencies, and keep every Go version pin in the repository on one version.
+Upgrade mise tools, Go modules, Buf dependencies, and Ruby gems, and keep every Go version pin in the repository on one
+version.
 
 A Go project states its Go version in several places: `mise.toml`, the `go.mod` directives, Dockerfile golang images, CI
 `setup-go` steps. Tools that bump one leave the rest behind. `mise upgrade --bump` moves `mise.toml`; Dependabot raises
@@ -46,6 +47,7 @@ A `.sre` directory is optional for these commands. Without one, they run on the 
 | `--go`            | Sync every Go pin, then upgrade each module's direct requirements and run `go mod tidy`           |
 | `--mise`          | Upgrade mise tools within their policies; only `--go` moves Go                                    |
 | `--buf`           | Move `buf.gen.yaml` plugins and inputs within their policies, regenerate, and refresh `buf.lock`  |
+| `--ruby`          | Run `bundle update` beside each `Gemfile.lock`; it takes no policy                                |
 | `--all`           | Enable the ecosystems in `dependencies.upgrade`                                                   |
 | `--go-version`    | Move Go to this published release, ignoring `target` and waiving existing drift                   |
 | `--dry-run`       | Resolve the target and verify image tags, then print each change and command without running them |
@@ -58,7 +60,7 @@ Every field is optional.
 
 ```yaml
 dependencies:
-  upgrade: [mise, go, buf] # what --all runs
+  upgrade: [mise, go, buf, ruby] # what --all runs
   go:
     target: patch # patch | latest
     directive: none # none | minor | exact
@@ -267,7 +269,10 @@ When an ARG supplies a Dockerfile's version, devex also searches the rest of the
    can leave a prerelease in place.
 
 5. **Verify.** Run `check`; any drift fails the run.
-6. **`--buf`.** Rewrite the plugin versions and input tags in each `buf.gen*.yaml`, with each git input that follows a
+6. **`--ruby`.** Run `bundle update` in the directory of every tracked `Gemfile.lock` that has a `Gemfile` beside it,
+   skipping `testdata/`, `vendor/`, and `dependencies.go.exclude`. Each update moves gems within the constraints its
+   `Gemfile` sets; no policy caps it. Bundler must be on `PATH`, or the run fails.
+7. **`--buf`.** Rewrite the plugin versions and input tags in each `buf.gen*.yaml`, with each git input that follows a
    Go module moved to the version `go.mod` now requires, run `buf dep update` beside every `buf.yaml` that declares
    `deps`, then run `buf generate` from the directory of every template that changed, so committed output follows. When
    a `buf.lock` moved, every template regenerates instead. buf runs last, so it generates with any buf CLI that mise
