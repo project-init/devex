@@ -1,7 +1,7 @@
 package config
 
 type DependenciesConfiguration struct {
-	// Upgrade lists the ecosystems `upgrade --all` runs: mise, go, and buf.
+	// Upgrade lists the ecosystems `upgrade --all` runs: mise, go, buf, and ruby.
 	Upgrade []string `yaml:"upgrade"`
 	// Go configures how a Go upgrade keeps the repository's version pins in sync.
 	Go GoDependenciesConfiguration `yaml:"go"`

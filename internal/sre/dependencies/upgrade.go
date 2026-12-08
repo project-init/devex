@@ -21,6 +21,7 @@ import (
 	"github.com/project-init/devex/internal/sre/dependencies/goversion"
 	"github.com/project-init/devex/internal/sre/dependencies/misesync"
 	"github.com/project-init/devex/internal/sre/dependencies/pins"
+	"github.com/project-init/devex/internal/sre/dependencies/rubysync"
 	"github.com/project-init/devex/internal/ui"
 )
 
@@ -46,6 +47,7 @@ type plans struct {
 	goInstall  []string
 	workspaces []string
 	mise       misesync.Plan
+	ruby       rubysync.Plan
 	buf        bufsync.Plan
 }
 
@@ -138,6 +140,14 @@ func runUpgrade(ctx context.Context, u *ui.UI, o upgradeOptions, cfg config.Depe
 			printWarnings(u, warnings)
 		}
 	}
+	if o.rubyFlag {
+		u.Status("Updating Ruby gems...")
+		for _, c := range p.ruby.Commands {
+			if err := run(c.Dir, c.Args); err != nil {
+				return err
+			}
+		}
+	}
 	if o.bufFlag {
 		u.Status("Upgrading Buf dependencies...")
 		links := p.buf.Links
@@ -192,7 +202,7 @@ func plan(ctx context.Context, o upgradeOptions, cfg config.DependenciesConfigur
 	list := sharedListing(env.Root)
 
 	var p plans
-	var goErr, miseErr, bufErr error
+	var goErr, miseErr, rubyErr, bufErr error
 	var wg sync.WaitGroup
 	if o.goFlag {
 		wg.Go(func() { goErr = p.planGo(ctx, o, cfg, env, list) })
@@ -206,6 +216,11 @@ func plan(ctx context.Context, o upgradeOptions, cfg config.DependenciesConfigur
 			p.mise, miseErr = planner.Plan(ctx)
 		})
 	}
+	if o.rubyFlag {
+		wg.Go(func() {
+			p.ruby, rubyErr = rubysync.Planner{Root: env.Root, Exclude: cfg.Go.Exclude, ListFiles: list}.Plan()
+		})
+	}
 	if o.bufFlag {
 		wg.Go(func() {
 			planner := bufsync.Planner{Root: env.Root, Policies: cfg.Buf.Policies, Registry: env.Plugins, Run: env.Run, Timeout: networkTimeout, ListFiles: list, GoExclude: cfg.Go.Exclude}
@@ -214,7 +229,7 @@ func plan(ctx context.Context, o upgradeOptions, cfg config.DependenciesConfigur
 	}
 	wg.Wait()
 
-	for _, err := range []error{goErr, miseErr, bufErr} {
+	for _, err := range []error{goErr, miseErr, rubyErr, bufErr} {
 		if err != nil {
 			return p, err // with the warnings the other ecosystems found
 		}
@@ -251,9 +266,9 @@ func (p *plans) planGo(ctx context.Context, o upgradeOptions, cfg config.Depende
 	return nil
 }
 
-// warnings are every ecosystem's planning warnings, go first, then mise, then buf.
+// warnings are every ecosystem's planning warnings, go first, then mise, ruby, and buf.
 func (p *plans) warnings() []string {
-	return slices.Concat(p.goPlan.Warnings, p.mise.Warnings, p.buf.Warnings)
+	return slices.Concat(p.goPlan.Warnings, p.mise.Warnings, p.ruby.Warnings, p.buf.Warnings)
 }
 
 func runCheck(u *ui.UI, cfg config.DependenciesConfiguration, root string) error {
@@ -422,6 +437,11 @@ func printDryRun(out io.Writer, o upgradeOptions, p plans) {
 			_, _ = fmt.Fprintf(out, "go work use  (in %s; a vendored workspace then runs go work vendor)\n", path.Dir(work))
 		}
 	}
+	if o.rubyFlag {
+		for _, c := range p.ruby.Commands {
+			_, _ = fmt.Fprintf(out, "%s  (in %s)\n", strings.Join(c.Args, " "), c.Dir)
+		}
+	}
 	if o.bufFlag {
 		links, following := o.splitLinks(p)
 		changes, templates := p.buf.With(links)
@@ -475,6 +495,9 @@ func planDocument(o upgradeOptions, p plans) planJSON {
 	if o.miseFlag {
 		doc.Mise = &misePlanJSON{Changes: changesJSON(p.mise.Changes), Commands: p.mise.Commands()}
 	}
+	if o.rubyFlag {
+		doc.Ruby = &rubyPlanJSON{Commands: orEmptyCommands(p.ruby.Commands)}
+	}
 	if o.bufFlag {
 		links, waiting := o.splitLinks(p)
 		following := []followJSON{}
@@ -491,8 +514,28 @@ func planDocument(o upgradeOptions, p plans) planJSON {
 type planJSON struct {
 	Go       *goPlanJSON   `json:"go,omitempty"`
 	Mise     *misePlanJSON `json:"mise,omitempty"`
+	Ruby     *rubyPlanJSON `json:"ruby,omitempty"`
 	Buf      *bufPlanJSON  `json:"buf,omitempty"`
 	Warnings []string      `json:"warnings"`
+}
+
+type rubyPlanJSON struct {
+	Commands []rubyCommandJSON `json:"commands"`
+}
+
+type rubyCommandJSON struct {
+	Dir     string   `json:"dir"`
+	Command []string `json:"command"`
+}
+
+// orEmptyCommands keeps JSON printing [] rather than null for an empty command list.
+func orEmptyCommands(commands []rubysync.Command) []rubyCommandJSON {
+	out := []rubyCommandJSON{}
+	for _, c := range commands {
+		out = append(out, rubyCommandJSON{Dir: c.Dir, Command: c.Args})
+	}
+
+	return out
 }
 
 type goPlanJSON struct {

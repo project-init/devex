@@ -21,6 +21,7 @@ const (
 	ecosystemGo   = "go"
 	ecosystemMise = "mise"
 	ecosystemBuf  = "buf"
+	ecosystemRuby = "ruby"
 )
 
 func Command() *cobra.Command {
@@ -51,7 +52,10 @@ newer Go stays at its current version, with a warning.
 --mise bumps every mise tool except Go, and --buf moves the remote plugin versions and git
 input tags in buf.gen.yaml, then regenerates. A policy per tool or pin in
 .sre/dependencies.yaml caps each at minor or patch, or pins it. A git input whose repository
-a go.mod requires follows that module's version instead.`,
+a go.mod requires follows that module's version instead.
+
+--ruby runs bundle update beside each Gemfile.lock, moving gems within the constraints each
+Gemfile sets. It takes no policy.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			cfg := dependenciesConfig(cmd)
 			if o.all {
@@ -59,8 +63,8 @@ a go.mod requires follows that module's version instead.`,
 					return err
 				}
 			}
-			if !o.goFlag && !o.miseFlag && !o.bufFlag {
-				return errors.New("choose at least one of --go, --mise, --buf, or --all")
+			if !o.goFlag && !o.miseFlag && !o.bufFlag && !o.rubyFlag {
+				return errors.New("choose at least one of --go, --mise, --buf, --ruby, or --all")
 			}
 			if o.goVersion != "" && !o.goFlag {
 				return errors.New("--go-version requires --go")
@@ -78,6 +82,7 @@ a go.mod requires follows that module's version instead.`,
 	cmd.Flags().BoolVar(&o.goFlag, ecosystemGo, false, "Upgrade Go modules and sync every Go version pin")
 	cmd.Flags().BoolVar(&o.miseFlag, ecosystemMise, false, "Upgrade mise tools within their policies; Go stays put unless --go is also set")
 	cmd.Flags().BoolVar(&o.bufFlag, ecosystemBuf, false, "Upgrade buf.gen.yaml plugins and inputs within their policies, regenerate, and refresh buf.lock")
+	cmd.Flags().BoolVar(&o.rubyFlag, ecosystemRuby, false, "Run bundle update beside each Gemfile.lock")
 	cmd.Flags().BoolVar(&o.all, "all", false, "Upgrade the ecosystems listed in dependencies.upgrade")
 	cmd.Flags().StringVar(&o.goVersion, "go-version", "", "Move Go to this exact release, overriding the target and any existing drift")
 	cmd.Flags().BoolVar(&o.dryRun, "dry-run", false, "Plan and verify without writing: print each pin change and command")
@@ -110,6 +115,7 @@ type upgradeOptions struct {
 	goFlag    bool
 	miseFlag  bool
 	bufFlag   bool
+	rubyFlag  bool
 	all       bool
 	goVersion string
 	dryRun    bool
@@ -127,8 +133,10 @@ func (o *upgradeOptions) enable(ecosystems []string) error {
 			o.miseFlag = true
 		case ecosystemBuf:
 			o.bufFlag = true
+		case ecosystemRuby:
+			o.rubyFlag = true
 		default:
-			return fmt.Errorf("dependencies.upgrade lists %q; valid values are go, mise, and buf", e)
+			return fmt.Errorf("dependencies.upgrade lists %q; valid values are go, mise, buf, and ruby", e)
 		}
 	}
 

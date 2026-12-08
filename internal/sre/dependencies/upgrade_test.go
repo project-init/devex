@@ -614,3 +614,49 @@ func TestCheckJSONReportsALinkFailureAlongsideGoProblems(t *testing.T) {
 		t.Errorf("problems = %+v, err = %v; want the link failure beside the Go drift", report.Problems, err)
 	}
 }
+
+func TestUpgradeRubyRunsBundleUpdateBesideEachGemfileLock(t *testing.T) {
+	root := copyTree(t, "testdata/upgrade/input")
+	for _, f := range []string{"Gemfile", "Gemfile.lock", "ios/Gemfile", "ios/Gemfile.lock"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, f)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, f), []byte("# fixture\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	env, run := testEnvironment(root)
+
+	if err := runUpgrade(context.Background(), testUI(&bytes.Buffer{}), upgradeOptions{rubyFlag: true}, exactConfig, env); err != nil {
+		t.Fatal(err)
+	}
+	if want := "[.] bundle update\n[ios] bundle update"; strings.Join(run.calls, "\n") != want {
+		t.Errorf("calls = %q, want %q", run.calls, want)
+	}
+}
+
+func TestDryRunJSONListsRubyCommands(t *testing.T) {
+	root := copyTree(t, "testdata/upgrade/input")
+	if err := os.WriteFile(filepath.Join(root, "Gemfile"), []byte("source \"https://rubygems.org\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "Gemfile.lock"), []byte("GEM\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	env, run := testEnvironment(root)
+	var out bytes.Buffer
+	u := ui.NewWithStreams(nil, &out, &bytes.Buffer{}, ui.Options{Format: ui.FormatJSON})
+	if err := runUpgrade(context.Background(), u, upgradeOptions{rubyFlag: true, dryRun: true}, exactConfig, env); err != nil {
+		t.Fatal(err)
+	}
+	var doc planJSON
+	if err := json.Unmarshal(out.Bytes(), &doc); err != nil {
+		t.Fatalf("stdout is not JSON: %v\n%s", err, out.String())
+	}
+	if doc.Ruby == nil || len(doc.Ruby.Commands) != 1 || doc.Ruby.Commands[0].Dir != "." || strings.Join(doc.Ruby.Commands[0].Command, " ") != "bundle update" {
+		t.Errorf("ruby = %+v, want one bundle update at the root", doc.Ruby)
+	}
+	if len(run.calls) != 0 {
+		t.Errorf("dry run ran %q", run.calls)
+	}
+}
