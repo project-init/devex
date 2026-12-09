@@ -21,14 +21,12 @@ func Command() *cobra.Command {
 			}
 
 			mobileConfig := cfg.Localize.Mobile
-			if mobileConfig.IOS.SourceDir == "" && mobileConfig.IOS.OutputDir == "" {
+			if mobileConfig.IOS.OutputDir == "" {
 				return fmt.Errorf("no mobile platforms configured")
 			}
 
 			return ios.Generate(
 				cfg.Localize.LocalesDir,
-				mobileConfig.SourceLanguage,
-				mobileConfig.RegistryPath,
 				mobileConfig.IOS,
 				ui.New(cmd),
 			)
