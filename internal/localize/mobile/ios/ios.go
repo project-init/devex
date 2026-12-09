@@ -1,30 +1,17 @@
 package ios
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 
 	"github.com/project-init/devex/internal/localize/catalog"
 	"github.com/project-init/devex/internal/localize/config"
 	"github.com/project-init/devex/internal/ui"
-)
-
-const (
-	defaultSourceLanguage = catalog.BaseLocale
-)
-
-var (
-	registryCallPattern = regexp.MustCompile(`^\s*p\.Sprintf\("([^"]+)"\)$`)
-	registryIDPattern   = regexp.MustCompile(`// id: (.+)$`)
-	translationPattern  = regexp.MustCompile(`translate\("([^"\r\n]+)"`)
-	stringPattern       = regexp.MustCompile(`"([^"\r\n]*)"`)
 )
 
 type bundle struct {
@@ -45,23 +32,9 @@ type generatedBundle struct {
 	count    int
 }
 
-func Generate(
-	localesDir string,
-	sourceLanguage string,
-	registryPath string,
-	cfg config.IOSConfiguration,
-	u *ui.UI,
-) error {
-	if err := validateConfig(localesDir, registryPath, cfg); err != nil {
-		return err
-	}
-
-	if sourceLanguage == "" {
-		sourceLanguage = defaultSourceLanguage
-	}
-
-	ids, err := loadRegistryIDs(registryPath)
-	if err != nil {
+// Generate converts every message in each locale's catalog into an iOS l10n bundle.
+func Generate(localesDir string, cfg config.IOSConfiguration, u *ui.UI) error {
+	if err := validateConfig(localesDir, cfg); err != nil {
 		return err
 	}
 
@@ -79,7 +52,7 @@ func Generate(
 			return err
 		}
 
-		if err := validateCatalog(catalogPath, cat, ids, language == sourceLanguage); err != nil {
+		if err := validateCatalog(catalogPath, cat); err != nil {
 			return err
 		}
 
@@ -89,9 +62,7 @@ func Generate(
 			if !ok || translation == "" {
 				continue
 			}
-			if _, registered := ids[string(msg.ID)]; registered {
-				messages = append(messages, localizedMessage{id: string(msg.ID), translation: translation})
-			}
+			messages = append(messages, localizedMessage{id: string(msg.ID), translation: translation})
 		}
 
 		data, err := json.MarshalIndent(bundle{Language: cat.Language, Messages: messages}, "", "  ")
@@ -103,10 +74,6 @@ func Generate(
 			data:     append(data, '\n'),
 			count:    len(messages),
 		})
-	}
-
-	if err := validateSourceUsage(cfg.SourceDir, registryPath, ids, u); err != nil {
-		return err
 	}
 
 	return writeBundles(cfg.OutputDir, bundles, u)
@@ -146,16 +113,10 @@ func marshalJSONString(value string) ([]byte, error) {
 	return bytes.TrimSuffix(output.Bytes(), []byte{'\n'}), nil
 }
 
-func validateConfig(localesDir string, registryPath string, cfg config.IOSConfiguration) error {
-	missing := make([]string, 0, 4)
+func validateConfig(localesDir string, cfg config.IOSConfiguration) error {
+	missing := make([]string, 0, 2)
 	if localesDir == "" {
 		missing = append(missing, "localize.localesDir")
-	}
-	if registryPath == "" {
-		missing = append(missing, "localize.mobile.registryPath")
-	}
-	if cfg.SourceDir == "" {
-		missing = append(missing, "localize.mobile.ios.sourceDir")
 	}
 	if cfg.OutputDir == "" {
 		missing = append(missing, "localize.mobile.ios.outputDir")
@@ -166,50 +127,10 @@ func validateConfig(localesDir string, registryPath string, cfg config.IOSConfig
 	return nil
 }
 
-func loadRegistryIDs(path string) (map[string]struct{}, error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = file.Close() }()
-
-	ids := make(map[string]struct{})
-	scanner := bufio.NewScanner(file)
-	for scanner.Scan() {
-		line := scanner.Text()
-		if matches := registryCallPattern.FindStringSubmatch(line); matches != nil {
-			ids[matches[1]] = struct{}{}
-		}
-		if matches := registryIDPattern.FindStringSubmatch(line); matches != nil {
-			ids[matches[1]] = struct{}{}
-		}
-	}
-	if err := scanner.Err(); err != nil {
-		return nil, err
-	}
-	return ids, nil
-}
-
-func validateCatalog(path string, cat *catalog.Catalog, ids map[string]struct{}, source bool) error {
+func validateCatalog(path string, cat *catalog.Catalog) error {
 	for _, msg := range cat.Messages {
 		if _, object := msg.Translation.(map[string]any); object {
 			return fmt.Errorf("%s contains plural/select translations; the iOS converter does not support them", path)
-		}
-	}
-
-	if source {
-		have := make(map[string]struct{}, len(cat.Messages))
-		for _, msg := range cat.Messages {
-			have[string(msg.ID)] = struct{}{}
-		}
-
-		missing := difference(ids, have)
-		if len(missing) > 0 {
-			return fmt.Errorf(
-				"registry ids missing from %s (stale annotation or catalog?):\n  %s",
-				path,
-				strings.Join(missing, "\n  "),
-			)
 		}
 	}
 
@@ -232,54 +153,6 @@ func validateCatalog(path string, cat *catalog.Catalog, ids map[string]struct{},
 			path,
 			strings.Join(badTokens, "\n  "),
 		)
-	}
-	return nil
-}
-
-func validateSourceUsage(sourceDir string, registryPath string, ids map[string]struct{}, u *ui.UI) error {
-	usedKeys := make(map[string]struct{})
-	sourceLiterals := make(map[string]struct{})
-
-	err := filepath.WalkDir(sourceDir, func(path string, entry os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if entry.IsDir() || filepath.Ext(path) != ".swift" {
-			return nil
-		}
-
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		text := string(data)
-		for _, matches := range translationPattern.FindAllStringSubmatch(text, -1) {
-			usedKeys[matches[1]] = struct{}{}
-		}
-		for _, matches := range stringPattern.FindAllStringSubmatch(text, -1) {
-			sourceLiterals[matches[1]] = struct{}{}
-		}
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-
-	undeclared := difference(usedKeys, ids)
-	if len(undeclared) > 0 {
-		return fmt.Errorf(
-			"swift translate(...) keys missing from %s:\n  %s",
-			registryPath,
-			strings.Join(undeclared, "\n  "),
-		)
-	}
-
-	unused := difference(ids, sourceLiterals)
-	for _, id := range unused {
-		u.Warn("registry string not referenced by Swift code: %s", id)
-	}
-	if len(unused) > 0 {
-		u.Warn("%d unreferenced registry string(s) — dead copy candidates", len(unused))
 	}
 	return nil
 }

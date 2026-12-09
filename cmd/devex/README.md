@@ -88,8 +88,8 @@ devex localize translate --output json
 ```
 
 The `mobile` command generates localization bundles for the platforms present in its configuration. The currently
-supported iOS generator distills registered strings from each `out.gotext.json` catalog into an `l10n-<locale>.json`
-bundle. It also validates registry coverage, placeholders, and Swift translation-key usage before replacing existing
+supported iOS generator converts every message in each `out.gotext.json` catalog into an `l10n-<locale>.json` bundle in
+`localize.mobile.ios.outputDir`. It validates placeholders and rejects plural/select messages before replacing existing
 bundles.
 
 The `html` command reads each locale's curated `messages.gotext.json` catalog and writes a single combined HTML report
@@ -112,10 +112,7 @@ localize:
     batchSize: 50 # messages per request (default)
     concurrency: 4 # Gemini requests in flight at once (default)
   mobile:
-    sourceLanguage: en-US
-    registryPath: internal/translations/mobileregistry/registry.go
     ios:
-      sourceDir: ios/ProjectInit
       outputDir: ios/ProjectInit/Resources/l10n
 ```
 
