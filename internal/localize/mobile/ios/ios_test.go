@@ -22,7 +22,8 @@ func TestGenerate(t *testing.T) {
   "messages": [
     {"id": "Welcome, {Email}", "translation": "Welcome, {Email}"},
     {"id": "Sign in", "translation": "Sign in"},
-    {"id": "Web only", "translation": "Web only"}
+    {"id": "Web only", "translation": "Web only"},
+    {"id": ["codeSentText", "{Count} digits sent to {Email}"], "message": "{Count} digits sent to {Email}", "translation": "{Count} digits sent to {Email}"}
   ]
 }
 `)
@@ -54,7 +55,8 @@ func TestGenerate(t *testing.T) {
   "messages": {
     "Welcome, {Email}": "Welcome, {Email}",
     "Sign in": "Sign in",
-    "Web only": "Web only"
+    "Web only": "Web only",
+    "codeSentText": "{Count} digits sent to {Email}"
   }
 }
 `)
@@ -69,7 +71,7 @@ func TestGenerate(t *testing.T) {
 		t.Errorf("stale bundle was not removed")
 	}
 	assertTestFile(t, filepath.Join(outputDir, "keep.json"), "keep")
-	if !strings.Contains(stderr.String(), "l10n-en-US.json (3 messages)") {
+	if !strings.Contains(stderr.String(), "l10n-en-US.json (4 messages)") {
 		t.Errorf("stderr = %q", stderr.String())
 	}
 	if stdout.Len() != 0 {
@@ -95,7 +97,7 @@ func TestGenerateValidatesCatalog(t *testing.T) {
 			catalog: `{"language":"en-US","messages":[{
   "id":"Welcome","translation":"Welcome, {Name}"
 }]}`,
-			wantError: "placeholders their id lacks",
+			wantError: "placeholders their source message lacks",
 		},
 	}
 

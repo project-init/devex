@@ -141,7 +141,9 @@ func validateCatalog(path string, cat *catalog.Catalog) error {
 			continue
 		}
 
-		allowed := toSet(catalog.Placeholders(string(msg.ID)))
+		// A keyed id such as ["copyResetCodeText", "Sent to {Email}"] carries its placeholders in
+		// the source message, not the key.
+		allowed := toSet(append(catalog.Placeholders(string(msg.ID)), catalog.Placeholders(msg.Message)...))
 		unexpected := difference(toSet(catalog.Placeholders(translation)), allowed)
 		if len(unexpected) > 0 {
 			badTokens = append(badTokens, fmt.Sprintf("%s -> %v", string(msg.ID), unexpected))
@@ -149,7 +151,7 @@ func validateCatalog(path string, cat *catalog.Catalog) error {
 	}
 	if len(badTokens) > 0 {
 		return fmt.Errorf(
-			"%s has translations using placeholders their id lacks:\n  %s",
+			"%s has translations using placeholders their source message lacks:\n  %s",
 			path,
 			strings.Join(badTokens, "\n  "),
 		)
