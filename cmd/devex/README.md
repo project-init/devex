@@ -165,6 +165,10 @@ devex sre release
 
 # Release a patch from CI
 devex sre release --bump patch --yes
+
+# Release one module under modules/aws/s3/ as aws/s3-vX.Y.Z, or every changed module
+devex sre release --module=aws/s3
+devex sre release --changed --yes
 ```
 
 Requires GitHub auth (`gh auth login` or `GITHUB_TOKEN` set in terminal session `export GITHUB_TOKEN=xyz`) and a
@@ -173,7 +177,9 @@ history when nothing is tagged), grouped into features, fixes, and other changes
 title and author; other commits are listed too. The prompt preselects the bump the titles suggest. The new tag points at
 `origin/main`, and the command then waits for the release workflow, printing each workflow page once its run appears
 (`--no-wait` skips the wait and prints the Actions tab). `--dry-run` previews without tagging, and `--output json`
-prints the versions, changes, and workflow results.
+prints the versions, changes, and workflow results. `--module=<provider>/<name>`, a bare `--module` (pick at a prompt),
+and `--changed` release modules under `modules/<provider>/<name>/` on their own tags; see the
+[release README](../../internal/sre/release/README.md#module-releases).
 
 #### Dependencies
 

@@ -79,7 +79,7 @@ func TestCommitsSinceFirstParentRange(t *testing.T) {
 	tip := strings.TrimSpace(gitRun(t, dir, "rev-parse", "HEAD"))
 
 	t.Chdir(dir)
-	commits, err := commitsSince(context.Background(), "v0.1.0", tip)
+	commits, err := commitsSince(context.Background(), "v0.1.0", tip, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,7 +251,7 @@ func TestVersionAtTipUsesFirstParentTag(t *testing.T) {
 	tip := strings.TrimSpace(gitRun(t, dir, "rev-parse", "HEAD"))
 
 	t.Chdir(dir)
-	got, baseline, err := versionAtTip(context.Background(), tip)
+	got, baseline, err := versionAtTip(context.Background(), tip, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,7 +267,7 @@ func TestVersionAtTipReturnsDescribeErrors(t *testing.T) {
 	gitRun(t, dir, "tag", "v1.0.0")
 
 	t.Chdir(dir)
-	_, _, err := versionAtTip(context.Background(), "deadbeefdead")
+	_, _, err := versionAtTip(context.Background(), "deadbeefdead", "")
 	if err == nil || !strings.Contains(err.Error(), "Not a valid object name") {
 		t.Fatalf("error = %v, want git's describe message", err)
 	}
@@ -279,7 +279,7 @@ func TestVersionAtTipWithoutTags(t *testing.T) {
 	sha := commitFile(t, dir, "f", "a\n", "base")
 
 	t.Chdir(dir)
-	got, baseline, err := versionAtTip(context.Background(), sha)
+	got, baseline, err := versionAtTip(context.Background(), sha, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -316,7 +316,7 @@ func TestCreateAndPushTagUsesFetchedOriginMain(t *testing.T) {
 	if head == tip {
 		t.Fatal("local checkout moved to origin/main")
 	}
-	if err := createAndPushTag(context.Background(), "v1.2.3", got); err != nil {
+	if err := createAndPushTag(context.Background(), "v1.2.3", got, "Release v1.2.3"); err != nil {
 		t.Fatal(err)
 	}
 	tagged := strings.TrimSpace(gitRun(t, work, "rev-parse", "v1.2.3^{}"))
@@ -397,7 +397,7 @@ func TestSyncOriginDropsTagsOriginDoesNotHave(t *testing.T) {
 	if tags := strings.Fields(gitRun(t, work, "tag", "--list")); !slices.Equal(tags, []string{"v0.5.0"}) {
 		t.Fatalf("tags = %v, want only origin's v0.5.0", tags)
 	}
-	current, baseline, err := versionAtTip(context.Background(), got)
+	current, baseline, err := versionAtTip(context.Background(), got, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -419,7 +419,7 @@ func TestLatestReleasedIgnoresTagsOffMainAndNonVersions(t *testing.T) {
 	tip := commitFile(t, dir, "mainline", "main\n", "main only")
 
 	t.Chdir(dir)
-	got, err := latestReleased(context.Background(), tip)
+	got, err := latestReleased(context.Background(), tip, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -449,7 +449,7 @@ func TestGuardNextVersionRefusesADowngrade(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = guardNextVersion(next, released)
+		err = guardNextVersion("", next, released)
 		if tc.wantErr != (err != nil) {
 			t.Errorf("guardNextVersion(%s, %s) error = %v, want error %v", tc.next, tc.released, err, tc.wantErr)
 			continue
@@ -483,7 +483,7 @@ func TestFailedTagPushIncludesGitStderr(t *testing.T) {
 	sha := commitFile(t, dir, "g", "b\n", "next")
 
 	t.Chdir(dir)
-	err := createAndPushTag(context.Background(), "v1.0.1", sha)
+	err := createAndPushTag(context.Background(), "v1.0.1", sha, "Release v1.0.1")
 	if err == nil {
 		t.Fatal("expected push to fail")
 	}
@@ -493,7 +493,7 @@ func TestFailedTagPushIncludesGitStderr(t *testing.T) {
 	if cmd := exec.Command("git", "-C", dir, "rev-parse", "v1.0.1"); cmd.Run() == nil {
 		t.Fatal("unpushed tag v1.0.1 was left in the repo")
 	}
-	got, baseline, err := versionAtTip(context.Background(), sha)
+	got, baseline, err := versionAtTip(context.Background(), sha, "")
 	if err != nil {
 		t.Fatal(err)
 	}

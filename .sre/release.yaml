@@ -1,2 +1,8 @@
 release:
   allowMajorVersionBump: false
+  # false turns off repo-wide releases, so every run passes --module or --changed.
+  # repoWide: true
+  # Per-module settings for modules/<provider>/<name>/, released as <provider>/<name>-vX.Y.Z.
+  # modules:
+  #   aws/s3:
+  #     baseline: 0.0.0

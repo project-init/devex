@@ -13,14 +13,30 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const bumpFlag = "bump"
+const (
+	bumpFlag    = "bump"
+	moduleFlag  = "module"
+	changedFlag = "changed"
+)
+
+// pickModules is --module's value when it is passed bare: pick the modules at a prompt. A
+// module name always holds a slash, so it cannot collide.
+const pickModules = "*"
 
 // flags are the release command's options.
 type flags struct {
-	bump   string
-	dryRun bool
-	noWait bool
+	bump    string
+	dryRun  bool
+	noWait  bool
+	module  string
+	changed bool
 }
+
+// pickingModules reports a bare --module.
+func (f flags) pickingModules() bool { return f.module == pickModules }
+
+// moduleMode reports a run that releases modules rather than the whole repository.
+func (f flags) moduleMode() bool { return f.module != "" || f.changed }
 
 // releaseJSON is the --output json document.
 type releaseJSON struct {
@@ -41,8 +57,17 @@ func Command() *cobra.Command {
 		Short: "Tag origin/main with the next version after previewing its changes",
 		Long: "Fetch origin/main, list its commits since the last tag grouped into features, fixes, and other changes, " +
 			"suggest a version bump from their conventional-commit titles, then create and push the new tag and wait " +
-			"for the release workflow. --bump and --yes run it without a terminal; --dry-run stops before tagging.",
-		Args:        cobra.NoArgs,
+			"for the release workflow. --bump and --yes run it without a terminal; --dry-run stops before tagging.\n\n" +
+			"--module=<provider>/<name> releases one module under modules/<provider>/<name>/ from its own " +
+			"<provider>/<name>-v* tags, counting only commits that touch its directory. A bare --module picks modules " +
+			"with releasable commits at a prompt and asks each one's bump; --changed releases every such module with " +
+			"its suggested bump.",
+		Args: func(cmd *cobra.Command, args []string) error {
+			if len(args) > 0 && f.pickingModules() {
+				return fmt.Errorf("--module takes its value after an equals sign: pass --%s=%s", moduleFlag, args[0])
+			}
+			return cobra.NoArgs(cmd, args)
+		},
 		Annotations: map[string]string{ui.JSONAnnotation: "true"},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return run(cmd.Context(), ui.New(cmd), f)
@@ -51,14 +76,24 @@ func Command() *cobra.Command {
 	cmd.Flags().StringVar(&f.bump, bumpFlag, "", "version bump: patch, minor, or major (prompts when omitted)")
 	cmd.Flags().BoolVar(&f.dryRun, "dry-run", false, "print the next version and changes without creating a tag")
 	cmd.Flags().BoolVar(&f.noWait, "no-wait", false, "return after pushing the tag instead of waiting for the release workflow")
+	cmd.Flags().StringVar(&f.module, moduleFlag, "", "release one module, as --module=<provider>/<name>; bare, pick modules at a prompt")
+	cmd.Flags().Lookup(moduleFlag).NoOptDefVal = pickModules
+	cmd.Flags().BoolVar(&f.changed, changedFlag, false, "release every module with releasable commits, each with its suggested bump")
 	return cmd
 }
 
 func run(ctx context.Context, u *ui.UI, f flags) error {
-	allowMajor, majorConfigured := false, false
-	if cfg, ok := config.GetConfig(ctx); ok && cfg != nil && cfg.Release.AllowMajorVersionBump != nil {
-		allowMajor, majorConfigured = *cfg.Release.AllowMajorVersionBump, true
+	var cfg config.ReleaseConfiguration
+	if loaded, ok := config.GetConfig(ctx); ok && loaded != nil {
+		cfg = loaded.Release
 	}
+	if f.moduleMode() {
+		return runModules(ctx, u, f, cfg)
+	}
+	if !cfg.RepoWideEnabled() {
+		return fmt.Errorf("repo-wide releases are off (release.repoWide: false in the sre config): pass --%s=<provider>/<name> to release one module, or --%s to release every module with changes", moduleFlag, changedFlag)
+	}
+	allowMajor, majorConfigured := majorSetting(cfg)
 	selected, err := validateFlags(u, f, allowMajor)
 	if err != nil {
 		return err
@@ -93,13 +128,13 @@ func run(ctx context.Context, u *ui.UI, f flags) error {
 			if !majorConfigured {
 				u.Status("Major bumps are off: release.allowMajorVersionBump is unset.")
 			}
-			if selected, err = selectBumpType(ctx, u, allowMajor, suggested); err != nil {
+			if selected, err = selectBumpType(ctx, u, "Select version bump type", allowMajor, suggested); err != nil {
 				return err
 			}
 		}
 	}
 	next := bump(rel.current, selected)
-	if err := guardNextVersion(next, rel.released); err != nil {
+	if err := guardNextVersion("", next, rel.released); err != nil {
 		return err
 	}
 	out := releaseJSON{
@@ -123,7 +158,7 @@ func run(ctx context.Context, u *ui.UI, f flags) error {
 	}
 	pushedAt := time.Now()
 	err = u.Spin(ctx, fmt.Sprintf("Pushing tag %s", next), func(ctx context.Context) error {
-		return createAndPushTag(ctx, next.String(), rel.tip)
+		return createAndPushTag(ctx, next.String(), rel.tip, "Release "+next.String())
 	})
 	if err != nil {
 		return err
@@ -138,8 +173,16 @@ func run(ctx context.Context, u *ui.UI, f flags) error {
 		}
 		return finish(u, out, "")
 	}
-	out.Workflows, err = waitForRelease(ctx, u, token, next.String(), rel.tip, pushedAt)
+	out.Workflows, err = waitForRelease(ctx, u, token, "Waiting for the release workflow", next.String(), rel.tip, pushedAt)
 	return errors.Join(finish(u, out, ""), err)
+}
+
+// majorSetting reads allowMajorVersionBump, and whether the config sets it at all.
+func majorSetting(cfg config.ReleaseConfiguration) (allow, configured bool) {
+	if cfg.AllowMajorVersionBump == nil {
+		return false, false
+	}
+	return *cfg.AllowMajorVersionBump, true
 }
 
 // session is how the command can get answers; *ui.UI provides it.
@@ -187,10 +230,10 @@ func loadRelease(ctx context.Context, u *ui.UI, token string) (pendingRelease, e
 		if rel.tip, rel.dropped, err = syncOrigin(ctx); err != nil {
 			return err
 		}
-		if rel.current, rel.baseline, err = versionAtTip(ctx, rel.tip); err != nil {
+		if rel.current, rel.baseline, err = versionAtTip(ctx, rel.tip, ""); err != nil {
 			return err
 		}
-		if rel.released, err = latestReleased(ctx, rel.tip); err != nil {
+		if rel.released, err = latestReleased(ctx, rel.tip, ""); err != nil {
 			return err
 		}
 		rel.lines, err = releaseCommitLines(ctx, token, rel.tip, rel.baseline)
@@ -206,7 +249,7 @@ var failedConclusions = map[string]bool{
 }
 
 // waitForRelease waits on the workflow runs the tag started and reports each one.
-func waitForRelease(ctx context.Context, u *ui.UI, token, tag, sha string, pushedAt time.Time) ([]workflowResult, error) {
+func waitForRelease(ctx context.Context, u *ui.UI, token, title, tag, sha string, pushedAt time.Time) ([]workflowResult, error) {
 	owner, repo, err := getOriginGitHubRepo(ctx)
 	if err != nil {
 		return nil, err
@@ -216,7 +259,7 @@ func waitForRelease(ctx context.Context, u *ui.UI, token, tag, sha string, pushe
 		return nil, err
 	}
 	var results []workflowResult
-	err = u.Spin(ctx, "Waiting for the release workflow", func(ctx context.Context) error {
+	err = u.Spin(ctx, title, func(ctx context.Context) error {
 		results, err = waitForWorkflow(ctx, client, owner, repo, tag, sha, pushedAt, defaultWaitTiming, func(pageURL string) {
 			u.Status("Release workflow: %s", pageURL)
 		})
