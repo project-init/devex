@@ -85,15 +85,16 @@ type graphQLPullRequest struct {
 	} `json:"author"`
 }
 
-// createAndPushTag creates an annotated git tag on commit and pushes it to origin.
-// A failed push deletes that local tag. Otherwise the next release describes it as the
+// createAndPushTag creates an annotated git tag on commit with message, kept verbatim so its
+// Markdown headings survive, and pushes that one tag to origin on its own: GitHub fires no push
+// event for a push that carries more than three tags. A failed push deletes that local tag. Otherwise the next release describes it as the
 // current version and skips the number that never reached origin.
-func createAndPushTag(ctx context.Context, tag, commit string) error {
-	if err := runGit(ctx, "tag", "-a", tag, "-m", "Release "+tag, commit); err != nil {
+func createAndPushTag(ctx context.Context, tag, commit, message string) error {
+	if err := runGit(ctx, "tag", "-a", "--cleanup=verbatim", tag, "-m", message, commit); err != nil {
 		return fmt.Errorf("failed to create tag: %w", err)
 	}
 
-	if err := runGit(ctx, "push", "origin", tag); err != nil {
+	if err := runGit(ctx, "push", "origin", "refs/tags/"+tag); err != nil {
 		// Clean up even when Ctrl-C cancelled the push, unless origin got the tag before git died.
 		cleanup := context.WithoutCancel(ctx)
 		if remote, lsErr := gitOutput(cleanup, "ls-remote", "--tags", "origin", "refs/tags/"+tag); lsErr == nil && strings.TrimSpace(remote) != "" {
@@ -250,14 +251,18 @@ func missingTags(before, after []string) []string {
 	return missing
 }
 
-// commitsSince lists first-parent commits reachable from tip and not from baseline.
-// An empty baseline lists the full first-parent history of tip, newest first.
-func commitsSince(ctx context.Context, baseline, tip string) ([]releaseCommit, error) {
+// commitsSince lists first-parent commits reachable from tip and not from baseline, newest
+// first. An empty baseline lists the full first-parent history of tip. A dir limits the list to
+// commits that change something under it, compared with their first parent.
+func commitsSince(ctx context.Context, baseline, tip, dir string) ([]releaseCommit, error) {
 	args := []string{"log", "--first-parent", "-z", "--pretty=tformat:%H%x1f%an%x1f%s"}
 	if baseline != "" {
 		args = append(args, baseline+".."+tip)
 	} else {
 		args = append(args, tip)
+	}
+	if dir != "" {
+		args = append(args, "--", dir)
 	}
 	out, err := gitOutput(ctx, args...)
 	if err != nil {
@@ -306,7 +311,7 @@ func parsePullRequestNumber(subject string) (int, bool) {
 // releaseCommitLines lists the commits on origin/main since baseline (or all of them), with
 // pull request titles and authors loaded in one GitHub request.
 func releaseCommitLines(ctx context.Context, token, tip, baseline string) ([]releaseLine, error) {
-	commits, err := commitsSince(ctx, baseline, tip)
+	commits, err := commitsSince(ctx, baseline, tip, "")
 	if err != nil {
 		return nil, err
 	}
@@ -319,6 +324,17 @@ func printReleaseLines(u *ui.UI, baseline string, lines []releaseLine) {
 	if baseline != "" {
 		heading = fmt.Sprintf("Commits on %s since %s", releaseBaseBranch, baseline)
 	}
+	printGroupedLines(u, heading, lines)
+}
+
+// lineGroups orders and names the kinds in the preview and in a module's tag message.
+var lineGroups = []struct {
+	kind  changeKind
+	title string
+}{{kindFeature, "Features"}, {kindFix, "Fixes"}, {kindOther, "Other changes"}}
+
+// printGroupedLines prints heading with the line count, then lines grouped by kind.
+func printGroupedLines(u *ui.UI, heading string, lines []releaseLine) {
 	u.Printf("%s (%d)\n", u.Heading(heading), len(lines))
 	if len(lines) == 0 {
 		u.Printf("  (none)\n")
@@ -332,10 +348,7 @@ func printReleaseLines(u *ui.UI, baseline string, lines []releaseLine) {
 		}
 		groups[line.Kind] = append(groups[line.Kind], []string{line.Ref, line.Author, title})
 	}
-	for _, group := range []struct {
-		kind  changeKind
-		title string
-	}{{kindFeature, "Features"}, {kindFix, "Fixes"}, {kindOther, "Other changes"}} {
+	for _, group := range lineGroups {
 		rows := groups[group.kind]
 		if len(rows) == 0 {
 			continue
@@ -346,11 +359,20 @@ func printReleaseLines(u *ui.UI, baseline string, lines []releaseLine) {
 }
 
 func loadReleaseLines(ctx context.Context, token string, commits []releaseCommit) ([]releaseLine, error) {
+	prs, err := loadPullRequests(ctx, token, commits)
+	if err != nil {
+		return nil, err
+	}
+	return releaseLines(commits, prs), nil
+}
+
+// loadPullRequests loads the pull requests commits name, in one GitHub request. No numbers
+// means no request.
+func loadPullRequests(ctx context.Context, token string, commits []releaseCommit) (map[int]pullRequestSummary, error) {
 	numbers := pullRequestNumbers(commits)
 	if len(numbers) == 0 {
-		return releaseLines(commits, nil), nil
+		return nil, nil
 	}
-
 	owner, repo, err := getOriginGitHubRepo(ctx)
 	if err != nil {
 		return nil, err
@@ -359,11 +381,7 @@ func loadReleaseLines(ctx context.Context, token string, commits []releaseCommit
 	if err != nil {
 		return nil, err
 	}
-	prs, err := fetchPullRequestSummaries(ctx, client, owner, repo, numbers)
-	if err != nil {
-		return nil, err
-	}
-	return releaseLines(commits, prs), nil
+	return fetchPullRequestSummaries(ctx, client, owner, repo, numbers)
 }
 
 func pullRequestNumbers(commits []releaseCommit) []int {

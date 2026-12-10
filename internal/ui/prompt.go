@@ -54,6 +54,34 @@ func (u *UI) Select(ctx context.Context, title string, options []Option, presele
 	return value, nil
 }
 
+// errNothingPicked is MultiSelect's validation message for an empty selection.
+var errNothingPicked = errors.New("pick at least one, or press Esc to cancel")
+
+// MultiSelect asks the user to pick one or more options and returns their values in the
+// options' order. Nothing starts picked. Without a terminal it fails with a MissingFlagError
+// naming flag.
+func (u *UI) MultiSelect(ctx context.Context, title string, options []Option, flag string) ([]string, error) {
+	if !u.interactive {
+		return nil, &MissingFlagError{Flag: flag}
+	}
+	choices := make([]huh.Option[string], len(options))
+	for index, option := range options {
+		choices[index] = huh.NewOption(u.optionLabel(option), option.Value)
+	}
+	var values []string
+	field := huh.NewMultiSelect[string]().Title(title).Options(choices...).Value(&values).
+		Validate(func(picked []string) error {
+			if len(picked) == 0 {
+				return errNothingPicked
+			}
+			return nil
+		})
+	if err := u.runForm(ctx, field); err != nil {
+		return nil, err
+	}
+	return values, nil
+}
+
 func (u *UI) optionLabel(option Option) string {
 	switch {
 	case !option.Suggested:
