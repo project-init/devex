@@ -1,0 +1,18 @@
+vulnerabilities:
+  repositories:
+    - project-init/devex
+  # code-scanning | dependabot | secret-scanning. Default: code-scanning, dependabot.
+  # sources: [code-scanning, dependabot]
+  # low | medium | high | critical. Default: low.
+  # minimumSeverity: medium
+  # Where --convert-to-tickets files tickets. Needs JIRA_EMAIL and JIRA_API_KEY.
+  # jira:
+  #   baseUrl: https://example.atlassian.net
+  #   projectKey: SEC
+  #   # Optional: the epic (or other issue) new tickets are filed under.
+  #   parent: INIT-1234
+  #   issueType: Bug
+  #   labels: [security]
+  #   priorities:
+  #     critical: Highest
+  #     high: High

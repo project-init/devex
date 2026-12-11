@@ -128,6 +128,8 @@ Site Reliability Engineering toolbox for common operational tasks.
 - [postgres](../../internal/sre/postgres/README.md) - PostgreSQL operations and access management
 - [release](../../internal/sre/release/README.md) - Git tag and release management with a merged-PR list preview
 - [dependencies](../../internal/sre/dependencies/README.md) - Upgrade dependencies and keep every Go version pin in step
+- [vulnerabilities](../../internal/sre/vulnerabilities/README.md) - List open GitHub code scanning, Dependabot, and
+  secret scanning alerts, and file Jira tickets for them
 - analyze - Code analysis operations, including [slos](../../internal/sre/analyze/slos/README.md): score OpenSLO SLOs
   against Datadog, with an error budget for each
 
@@ -218,6 +220,36 @@ dependencies:
 ```
 
 See the [dependencies README](../../internal/sre/dependencies/README.md) for every flag, config field, and failure mode.
+
+#### Vulnerabilities
+
+List the open code scanning and Dependabot alerts (and, when enabled, secret scanning alerts) in the repositories under
+`vulnerabilities.repositories`, most severe first. With a `vulnerabilities.jira` project and `JIRA_EMAIL` and
+`JIRA_API_KEY` set, each alert shows its Jira ticket, and the command offers to file one for each alert without a
+ticket. `--convert-to-tickets` files them without asking. devex files one ticket per alert, ever: it finds its earlier
+tickets, open or closed, by label and issue property.
+
+```shell
+# List open alerts, high and critical only.
+devex sre vulnerabilities --min-severity high
+
+# Preview, then file, Jira tickets for alerts without one.
+devex sre vulnerabilities --convert-to-tickets --dry-run
+devex sre vulnerabilities --convert-to-tickets
+```
+
+```yaml
+vulnerabilities:
+  repositories: [project-init/infrastructure, project-init/devex]
+  minimumSeverity: medium
+  jira:
+    baseUrl: https://example.atlassian.net
+    projectKey: SEC
+    parent: INIT-858 # optional epic for the new tickets
+```
+
+See the [vulnerabilities README](../../internal/sre/vulnerabilities/README.md) for every flag, severity mapping, and
+ticket field.
 
 #### SLOs
 
