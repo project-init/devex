@@ -7,11 +7,12 @@ import (
 )
 
 type Configuration struct {
-	Analyze      AnalyzeConfiguration      `yaml:"analyze"`
-	Dependencies DependenciesConfiguration `yaml:"dependencies"`
-	Keygen       KeygenConfiguration       `yaml:"keygen"`
-	Postgres     PostgresConfiguration     `yaml:"postgres"`
-	Release      ReleaseConfiguration      `yaml:"release"`
+	Analyze         AnalyzeConfiguration         `yaml:"analyze"`
+	Dependencies    DependenciesConfiguration    `yaml:"dependencies"`
+	Keygen          KeygenConfiguration          `yaml:"keygen"`
+	Postgres        PostgresConfiguration        `yaml:"postgres"`
+	Release         ReleaseConfiguration         `yaml:"release"`
+	Vulnerabilities VulnerabilitiesConfiguration `yaml:"vulnerabilities"`
 }
 
 // OptionalAnnotation marks a command that runs without a config directory, applying its own

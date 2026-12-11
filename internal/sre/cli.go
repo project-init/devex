@@ -8,6 +8,7 @@ import (
 	"github.com/project-init/devex/internal/sre/keygen"
 	"github.com/project-init/devex/internal/sre/postgres"
 	"github.com/project-init/devex/internal/sre/release"
+	"github.com/project-init/devex/internal/sre/vulnerabilities"
 	"github.com/spf13/cobra"
 )
 
@@ -57,6 +58,7 @@ func Command() *cobra.Command {
 	rootCmd.AddCommand(keygen.Command())
 	rootCmd.AddCommand(postgres.Command())
 	rootCmd.AddCommand(release.Command())
+	rootCmd.AddCommand(vulnerabilities.Command())
 
 	return rootCmd
 }
