@@ -3,6 +3,9 @@ name: Reusable CI
 on:
   workflow_call:
 
+permissions:
+  contents: read
+
 jobs:
   unit-test:
     runs-on: ubuntu-latest
