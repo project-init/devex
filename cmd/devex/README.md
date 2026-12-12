@@ -394,9 +394,9 @@ Generate `.sre/discovery.yaml` in the consuming project and adjust its named tar
 devex discovery config init
 ```
 
-The example is also available at [`cmd/devex/discovery/example_config.yaml`](discovery/example_config.yaml) for
-contributors to devex. Project configuration files contain no credentials. Use `--config <path>` on `init` or
-`publish plan` when a project needs a different location.
+The example it writes is [`internal/discovery/config/example.yaml`](../../internal/discovery/config/example.yaml).
+Project configuration files contain no credentials. Use `--config <path>` on `init` or `publish plan` when a project
+needs a different location.
 
 Set credentials only for the provider being applied:
 
@@ -618,8 +618,25 @@ These CSV outputs are easily imported into spreadsheets or analyzed with AI tool
 
 **Configuration:**
 
-See [example_config.yaml](contributions/example_config.yaml) for a sample configuration file. Loading fails on an
-unknown key, a second YAML document, or an empty file, so a mistake is caught rather than ignored.
+A sample configuration file:
+
+```yaml
+organization: project-init
+numLookBackDays: 90
+reposToSkip:
+  - "documentation"
+  - "super-secret-repo"
+
+# Only set this to check specific repos. Otherwise, the tool checks every repo in the organization.
+# reposToCheck:
+#   - "onlyRepoICareAbout"
+
+outputDirectories:
+  prs: "contributions/prs"
+  signals: "contributions/signals"
+```
+
+Loading fails on an unknown key, a second YAML document, or an empty file, so a mistake is caught rather than ignored.
 
 ---
 
