@@ -19,6 +19,17 @@ code analysis, SRE operations, localization management, discovery planning, and 
 - Prefer adding new functionality as `devex <subcommand>` rather than introducing standalone `cmd/<tool>` binaries,
   unless there is an explicit distribution reason.
 
+### Analyzers
+
+- `internal/analyze` builds `devex analyze` and owns all of its output. An analyzer only returns data.
+- An analyzer package exposes `Spec() analyzer.Spec`: a group lists `Children`, and a leaf sets `Run`, which returns an
+  `*analyzer.Report` (a summary and findings). Register top-level specs in `analyzers()` in `internal/analyze/cmd.go`
+  and children in their group's `Spec`.
+- `devex analyze` renders every report, as JSON by default because agents read it, or as text with `--output text`.
+  Analyzers never print, annotate commands, or check the output format.
+- Running a group runs every analyzer under it after confirming the plan; `--all`, which `internal/analyze` adds to
+  every group, skips the question. A group's reports render as a JSON array of reports.
+
 ### SRE Toolbox
 
 - `internal/sre/cli.go` builds the `devex sre <tool>` command tree.
@@ -56,7 +67,8 @@ code analysis, SRE operations, localization management, discovery planning, and 
 - If changing user-facing CLI behavior, update `cmd/devex/README.md` and relevant examples under `cmd/devex/**`.
 - Render output through `internal/ui`: data to stdout with `Printf`, `Table`, or `WriteJSON`; status, warnings,
   spinners, and progress to stderr. Prompt with `ui.Select` or `ui.Confirm`, and give each prompt a flag. Mark a command
-  that supports `--output json` with `ui.JSONAnnotation`.
+  that supports `--output json` with `ui.JSONAnnotation`, or with `ui.JSONDefaultAnnotation` when its output is meant
+  for agents and should default to JSON; `internal/analyze` sets it on every analyzer.
 - Keep command errors returned to Cobra; top-level execution prints errors in `internal/root`. Never call `log.Fatal`,
   `os.Exit`, or `panic` outside `cmd/devex/main.go`.
 - Exit codes come from `internal/exitcode`. `internal/root` classifies Cobra's command-line errors, cancellation, and

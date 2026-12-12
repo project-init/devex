@@ -38,7 +38,7 @@ Every command accepts these flags, so scripts and CI can run devex without a ter
 
 | Flag                      | Effect                                                                                                                                    |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `-o, --output text\|json` | Write JSON to stdout instead of text. A command that has no JSON form rejects `json`.                                                     |
+| `-o, --output text\|json` | Write JSON to stdout instead of text. A command that has no JSON form rejects `json`; `analyze` commands default to `json`.               |
 | `-q, --quiet`             | Print only data, warnings, and errors.                                                                                                    |
 | `--no-color`              | Turn off color and borders. devex also turns them off when `NO_COLOR` is set, when `TERM=dumb`, and for any stream that isn't a terminal. |
 | `-y, --yes`               | Answer yes to every confirmation except replacing edited skill files, which needs `discovery install-skill --force`.                      |
@@ -71,10 +71,36 @@ Codes 2, 3, and 4 fail again until the command line, config, or credentials chan
 
 ### Analyze
 
-Analyze code and services. The analyzers are being rebuilt, so `devex analyze` has no subcommands yet.
+Analyze code and services. The analyzers are being rebuilt; each one is a placeholder for now. Their output is meant to
+be piped to agents, so each analyzer writes a JSON report to stdout by default; pass `--output text` for text.
+
+```json
+{
+  "analyzer": "devex analyze infrastructure s3",
+  "summary": "TODO: Implement Me!",
+  "findings": [{ "resource": "...", "severity": "high", "issue": "...", "recommendation": "..." }]
+}
+```
+
+`findings` is always a list, empty when there are none. `severity` is one of `info`, `low`, `medium`, `high`, or
+`critical`.
+
+- `infrastructure` (alias `infra`) - Analyze cloud infrastructure
+  - `s3` - Analyze S3 buckets (not implemented yet)
+
+Running a group such as `infrastructure` runs every analyzer under it, in order, and writes their reports as one JSON
+array. It first shows the plan and asks to confirm; `--all` (or `--yes`) skips the question, and without a terminal one
+of them is required.
 
 ```shell
-devex analyze
+# One analyzer.
+devex analyze infrastructure s3
+
+# Every infrastructure analyzer, after confirming the plan.
+devex analyze infrastructure
+
+# Every infrastructure analyzer, without asking, as an agent would run it.
+devex analyze infrastructure --all
 ```
 
 ---
