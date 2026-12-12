@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/project-init/devex/internal/exitcode"
 	"github.com/project-init/devex/internal/sre/config"
 	"github.com/project-init/devex/internal/ui"
 	"github.com/project-init/gommon/pkg/githubclient"
@@ -64,7 +65,7 @@ func Command() *cobra.Command {
 			"its suggested bump.",
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 0 && f.pickingModules() {
-				return fmt.Errorf("--module takes its value after an equals sign: pass --%s=%s", moduleFlag, args[0])
+				return exitcode.Newf(exitcode.Usage, "--module takes its value after an equals sign: pass --%s=%s", moduleFlag, args[0])
 			}
 			return cobra.NoArgs(cmd, args)
 		},

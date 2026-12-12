@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/project-init/devex/internal/exitcode"
 	"github.com/project-init/devex/internal/ui"
 )
 
@@ -168,11 +169,11 @@ func parseBumpType(value string, allowMajor bool) (bumpType, error) {
 		return BumpMinor, nil
 	case "major":
 		if !allowMajor {
-			return 0, fmt.Errorf("--bump major needs release.allowMajorVersionBump: true in the sre config")
+			return 0, exitcode.Newf(exitcode.Config, "--bump major needs release.allowMajorVersionBump: true in the sre config")
 		}
 		return BumpMajor, nil
 	default:
-		return 0, fmt.Errorf("--bump must be patch, minor, or major, got %q", value)
+		return 0, exitcode.Newf(exitcode.Usage, "--bump must be patch, minor, or major, got %q", value)
 	}
 }
 

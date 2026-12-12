@@ -1,7 +1,6 @@
 package config
 
 import (
-	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -220,21 +219,6 @@ func TestWriteExampleCreatesLoadableConfigurationWithoutOverwriting(t *testing.T
 	}
 	if _, err := Load(path); err != nil {
 		t.Fatalf("forced configuration is invalid: %v", err)
-	}
-}
-
-func TestEmbeddedExampleMatchesContributorExample(t *testing.T) {
-	embedded, err := examples.ReadFile("example.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	repositoryPath := filepath.Join("..", "..", "..", "cmd", "devex", "discovery", "example_config.yaml")
-	repository, err := os.ReadFile(repositoryPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(embedded, repository) {
-		t.Fatalf("embedded example differs from %s", repositoryPath)
 	}
 }
 

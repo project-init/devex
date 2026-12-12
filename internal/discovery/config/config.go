@@ -12,6 +12,7 @@ import (
 	"unicode"
 
 	"github.com/project-init/devex/internal/discovery/domain"
+	"github.com/project-init/devex/internal/exitcode"
 	"github.com/project-init/devex/internal/strictyaml"
 )
 
@@ -50,7 +51,17 @@ type GitHubTarget struct {
 	HierarchyFallback string                     `yaml:"hierarchy_fallback,omitempty" json:"hierarchy_fallback,omitempty"`
 }
 
+// Load reads and validates the target configuration at path. Its errors are marked
+// exitcode.Config.
 func Load(path string) (*File, error) {
+	file, err := load(path)
+	if err != nil {
+		return nil, exitcode.New(exitcode.Config, err)
+	}
+	return file, nil
+}
+
+func load(path string) (*File, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("read target configuration %s: %w", path, err)

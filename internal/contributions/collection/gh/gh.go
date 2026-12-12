@@ -14,6 +14,8 @@ import (
 	"github.com/google/go-github/v74/github"
 
 	"github.com/project-init/gommon/pkg/githubclient"
+
+	"github.com/project-init/devex/internal/exitcode"
 )
 
 type GH struct {
@@ -47,7 +49,7 @@ func New(organization string, warn func(format string, args ...any)) (*GH, error
 
 func githubAuthError(err error) error {
 	if errors.Is(err, githubclient.ErrAuthUnavailable) {
-		return fmt.Errorf("GitHub auth required (run `gh auth login` or set GITHUB_TOKEN)")
+		return exitcode.Newf(exitcode.Auth, "GitHub auth required (run `gh auth login` or set GITHUB_TOKEN)")
 	}
 	return err
 }

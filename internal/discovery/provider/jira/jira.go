@@ -16,6 +16,7 @@ import (
 	"github.com/project-init/devex/internal/discovery/config"
 	"github.com/project-init/devex/internal/discovery/domain"
 	"github.com/project-init/devex/internal/discovery/provider"
+	"github.com/project-init/devex/internal/exitcode"
 	gerror "github.com/project-init/gommon/pkg/errors"
 	"github.com/project-init/gommon/pkg/jiraclient"
 )
@@ -54,7 +55,7 @@ func New(authenticated bool) (*Adapter, error) {
 		adapter.email = os.Getenv("JIRA_EMAIL")
 		adapter.token = os.Getenv("JIRA_API_KEY")
 		if adapter.email == "" || adapter.token == "" {
-			return nil, fmt.Errorf("JIRA_EMAIL and JIRA_API_KEY environment variables must be set")
+			return nil, exitcode.Newf(exitcode.Auth, "JIRA_EMAIL and JIRA_API_KEY environment variables must be set")
 		}
 	}
 	return adapter, nil

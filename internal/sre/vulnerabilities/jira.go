@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/project-init/gommon/pkg/jiraclient"
+
+	"github.com/project-init/devex/internal/exitcode"
 )
 
 const (
@@ -47,7 +49,7 @@ func credentialsSet() bool {
 
 func newTracker(settings jiraSettings) (*tracker, error) {
 	if !credentialsSet() {
-		return nil, fmt.Errorf("JIRA_EMAIL and JIRA_API_KEY environment variables must be set to read or create Jira tickets")
+		return nil, exitcode.Newf(exitcode.Auth, "JIRA_EMAIL and JIRA_API_KEY environment variables must be set to read or create Jira tickets")
 	}
 	httpClient := &http.Client{Timeout: 30 * time.Second}
 	return &tracker{

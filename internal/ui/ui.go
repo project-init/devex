@@ -14,6 +14,8 @@ import (
 
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
+
+	"github.com/project-init/devex/internal/exitcode"
 )
 
 // Format is the value of --output.
@@ -57,7 +59,7 @@ func Validate(cmd *cobra.Command) error {
 		}
 		return nil
 	default:
-		return fmt.Errorf("--output must be text or json, got %q", format)
+		return exitcode.Newf(exitcode.Usage, "--output must be text or json, got %q", format)
 	}
 }
 

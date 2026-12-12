@@ -14,6 +14,7 @@ import (
 	"sync"
 	"text/tabwriter"
 
+	"github.com/project-init/devex/internal/exitcode"
 	"github.com/project-init/devex/internal/sre/config"
 	"github.com/project-init/devex/internal/sre/dependencies/bufsync"
 	"github.com/project-init/devex/internal/sre/dependencies/edit"
@@ -250,7 +251,7 @@ func (p *plans) planGo(ctx context.Context, o upgradeOptions, cfg config.Depende
 	if o.goVersion != "" {
 		v, err := goversion.Parse(o.goVersion)
 		if err != nil {
-			return fmt.Errorf("--go-version: %w", err)
+			return exitcode.Newf(exitcode.Usage, "--go-version: %w", err)
 		}
 		planner.Override = &v
 	}

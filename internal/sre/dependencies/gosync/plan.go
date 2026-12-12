@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/project-init/devex/internal/exitcode"
 	"github.com/project-init/devex/internal/sre/dependencies/edit"
 	"github.com/project-init/devex/internal/sre/dependencies/goversion"
 	"github.com/project-init/devex/internal/sre/dependencies/lookup"
@@ -158,7 +159,7 @@ func (p Planner) pick(releases []goversion.Version, current goversion.Version) (
 	switch {
 	case p.Override != nil:
 		if !goversion.Released(releases, *p.Override) {
-			return goversion.Version{}, fmt.Errorf("--go-version %s is not a published Go release", p.Override)
+			return goversion.Version{}, exitcode.Newf(exitcode.Usage, "--go-version %s is not a published Go release", p.Override)
 		}
 		return *p.Override, nil
 	case p.Settings.Target == TargetLatest:

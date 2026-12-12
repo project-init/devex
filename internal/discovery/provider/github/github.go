@@ -16,6 +16,7 @@ import (
 	"github.com/project-init/devex/internal/discovery/config"
 	"github.com/project-init/devex/internal/discovery/domain"
 	"github.com/project-init/devex/internal/discovery/provider"
+	"github.com/project-init/devex/internal/exitcode"
 	"github.com/project-init/gommon/pkg/githubclient"
 	"golang.org/x/sync/errgroup"
 )
@@ -63,7 +64,7 @@ func NewWithClient(client *gh.Client) *Adapter {
 
 func githubAuthError(err error) error {
 	if errors.Is(err, githubclient.ErrAuthUnavailable) {
-		return fmt.Errorf("GitHub auth required (run `gh auth login` or set GITHUB_TOKEN)")
+		return exitcode.Newf(exitcode.Auth, "GitHub auth required (run `gh auth login` or set GITHUB_TOKEN)")
 	}
 	return err
 }

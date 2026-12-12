@@ -5,14 +5,14 @@ This file provides architectural context and conventions for AI agents working o
 ## Project Overview
 
 `devex` is a Go CLI for developer experience tooling. It is distributed as a unified `devex` binary with subcommands for
-SRE operations, localization management, discovery planning, and contribution analysis.
+code analysis, SRE operations, localization management, discovery planning, and contribution analysis.
 
 ## Architecture
 
 ### CLI Layout
 
 - `cmd/devex/main.go` is the executable entry point. Keep it minimal.
-- `internal/root` owns the top-level Cobra command and registers the primary subcommands: `sre`, `localize`,
+- `internal/root` owns the top-level Cobra command and registers the primary subcommands: `analyze`, `sre`, `localize`,
   `discovery`, and `contributions`.
 - Each tool exposes a `Command() *cobra.Command` function from its `internal/<tool>` package.
 - Core behavior belongs in `internal/`; `cmd/` should only handle executable wiring.
@@ -59,6 +59,11 @@ SRE operations, localization management, discovery planning, and contribution an
   that supports `--output json` with `ui.JSONAnnotation`.
 - Keep command errors returned to Cobra; top-level execution prints errors in `internal/root`. Never call `log.Fatal`,
   `os.Exit`, or `panic` outside `cmd/devex/main.go`.
+- Exit codes come from `internal/exitcode`. `internal/root` classifies Cobra's command-line errors, cancellation, and
+  the GitHub and Jira clients' auth and rate-limit errors itself. Mark the rest where the cause is known: a bad flag
+  value or flag combination with `exitcode.Newf(exitcode.Usage, ...)`, a bad config value with `exitcode.Config`, and
+  missing credentials with `exitcode.Auth`. When a value can come from a flag or the config, mark it by where it came
+  from. Keep a sentinel such as `githubclient.ErrAuthUnavailable` wrapped with `%w`, or mark the replacement error.
 - Write a file devex rewrites whole and a later run must parse, such as a receipt, a localize catalog, or collected
   data, with `atomicfile.Write`, so an interrupted run never leaves it half-written. Edit other source files in place,
   as `sre dependencies` does, so they keep their owner and links. Decode YAML configuration with `strictyaml.Decode`,

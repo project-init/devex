@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"fmt"
 
+	"github.com/project-init/devex/internal/exitcode"
 	"github.com/project-init/devex/internal/sre/config"
 	"github.com/project-init/devex/internal/ui"
 	"github.com/spf13/cobra"
@@ -26,8 +27,12 @@ func Command() *cobra.Command {
 		Args:        cobra.NoArgs,
 		Annotations: map[string]string{config.OptionalAnnotation: "true", ui.JSONAnnotation: "true"},
 		RunE: func(cmd *cobra.Command, args []string) error {
+			code := exitcode.Usage
 			if cfg, _ := config.GetConfig(cmd.Context()); !cmd.Flags().Changed("length") && cfg != nil && cfg.Keygen.Length != nil {
-				length = *cfg.Keygen.Length
+				length, code = *cfg.Keygen.Length, exitcode.Config
+			}
+			if length < minLength {
+				return exitcode.Newf(code, "key length must be at least %d bytes, got %d (from --length or keygen.length)", minLength, length)
 			}
 			apiKey, err := generateAPIKey(length)
 			if err != nil {

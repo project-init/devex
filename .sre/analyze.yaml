@@ -1,6 +1,0 @@
-analyze:
-  depth: Diff
-
-  protos:
-    enabled: true
-    buildTool: buf

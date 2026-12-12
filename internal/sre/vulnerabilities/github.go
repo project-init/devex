@@ -11,6 +11,8 @@ import (
 	"github.com/google/go-github/v74/github"
 	"github.com/project-init/gommon/pkg/githubclient"
 	"golang.org/x/sync/errgroup"
+
+	"github.com/project-init/devex/internal/exitcode"
 )
 
 // scanConcurrency bounds the alert listings in flight, which GitHub counts toward its secondary
@@ -23,7 +25,7 @@ func newGitHubClient() (*github.Client, error) {
 	token, err := githubclient.ResolveToken()
 	if err != nil {
 		if errors.Is(err, githubclient.ErrAuthUnavailable) {
-			return nil, fmt.Errorf("GitHub auth required (run `gh auth login` or set GITHUB_TOKEN)")
+			return nil, exitcode.Newf(exitcode.Auth, "GitHub auth required (run `gh auth login` or set GITHUB_TOKEN)")
 		}
 		return nil, err
 	}

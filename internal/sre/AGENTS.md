@@ -8,7 +8,7 @@ This file applies to work under `internal/sre`.
 - Add new top-level SRE tools by creating `internal/sre/<tool>/cmd.go` with a `Command() *cobra.Command` function, then
   register it in `sre.Command()`.
 - Use nested packages for tool areas when the behavior is more than a single command, following patterns like
-  `postgres/access` and `analyze/<area>`.
+  `postgres/access` and `release`.
 - Keep Cobra command constructors focused on flags, argument validation, configuration lookup, and dispatch. Put
   reusable behavior in helper functions or narrower packages.
 

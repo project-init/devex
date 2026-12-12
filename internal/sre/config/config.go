@@ -7,7 +7,6 @@ import (
 )
 
 type Configuration struct {
-	Analyze         AnalyzeConfiguration         `yaml:"analyze"`
 	Dependencies    DependenciesConfiguration    `yaml:"dependencies"`
 	Keygen          KeygenConfiguration          `yaml:"keygen"`
 	Postgres        PostgresConfiguration        `yaml:"postgres"`
