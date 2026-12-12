@@ -283,9 +283,10 @@ When an ARG supplies a Dockerfile's version, devex also searches the rest of the
    is true) across every directory in one batch. `terraform.registry` picks where a source without a host resolves:
    `terraform` (default) asks the Terraform registry, then the OpenTofu registry when it does not list the address;
    `opentofu` asks them in the other order; `both` merges the versions of each, so a release published to only one
-   registry is still found. A source that names a host asks only that host. A `~>` constraint keeps its precision, as `~> 5.1` to `~> 5.9`; an exact version becomes `~>`
-   unless `terraform.constraint` is `keep`. Ranges with a comma or upper bound, local paths, and `git::` sources stay
-   put. It edits only `.tf` files and runs no `init`, so refresh `.terraform.lock.hcl` yourself.
+   registry is still found. A source that names a host asks only that host. A `~>` constraint keeps its precision, as
+   `~> 5.1` to `~> 5.9`; an exact version becomes `~>` unless `terraform.constraint` is `keep`. Ranges with a comma or
+   upper bound, local paths, and `git::` sources stay put. It edits only `.tf` files and runs no `init`, so refresh
+   `.terraform.lock.hcl` yourself.
 7. **`--buf`.** Rewrite the plugin versions and input tags in each `buf.gen*.yaml`, with each git input that follows a
    Go module moved to the version `go.mod` now requires, run `buf dep update` beside every `buf.yaml` that declares
    `deps`, then run `buf generate` from the directory of every template that changed, so committed output follows. When
