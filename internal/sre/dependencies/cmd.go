@@ -13,15 +13,17 @@ import (
 	"github.com/project-init/devex/internal/sre/dependencies/goversion"
 	"github.com/project-init/devex/internal/sre/dependencies/lookup"
 	"github.com/project-init/devex/internal/sre/dependencies/registry"
+	"github.com/project-init/devex/internal/sre/dependencies/tfsync"
 	"github.com/project-init/devex/internal/ui"
 	"github.com/spf13/cobra"
 )
 
 const (
-	ecosystemGo   = "go"
-	ecosystemMise = "mise"
-	ecosystemBuf  = "buf"
-	ecosystemRuby = "ruby"
+	ecosystemGo        = "go"
+	ecosystemMise      = "mise"
+	ecosystemBuf       = "buf"
+	ecosystemRuby      = "ruby"
+	ecosystemTerraform = "terraform"
 )
 
 func Command() *cobra.Command {
@@ -55,7 +57,11 @@ input tags in buf.gen.yaml, then regenerates. A policy per tool or pin in
 a go.mod requires follows that module's version instead.
 
 --ruby runs bundle update beside each Gemfile.lock, moving gems within the constraints each
-Gemfile sets. It takes no policy.`,
+Gemfile sets. It takes no policy.
+
+--terraform rewrites the version of every Terraform or OpenTofu registry module in the tracked
+.tf files, and of each required provider when terraform.providers is true, within the policy
+per source in .sre/dependencies.yaml. It edits only .tf files and runs no init.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			cfg := dependenciesConfig(cmd)
 			if o.all {
@@ -63,8 +69,8 @@ Gemfile sets. It takes no policy.`,
 					return err
 				}
 			}
-			if !o.goFlag && !o.miseFlag && !o.bufFlag && !o.rubyFlag {
-				return errors.New("choose at least one of --go, --mise, --buf, --ruby, or --all")
+			if !o.goFlag && !o.miseFlag && !o.bufFlag && !o.rubyFlag && !o.terraformFlag {
+				return errors.New("choose at least one of --go, --mise, --buf, --ruby, --terraform, or --all")
 			}
 			if o.goVersion != "" && !o.goFlag {
 				return errors.New("--go-version requires --go")
@@ -83,6 +89,7 @@ Gemfile sets. It takes no policy.`,
 	cmd.Flags().BoolVar(&o.miseFlag, ecosystemMise, false, "Upgrade mise tools within their policies; Go stays put unless --go is also set")
 	cmd.Flags().BoolVar(&o.bufFlag, ecosystemBuf, false, "Upgrade buf.gen.yaml plugins and inputs within their policies, regenerate, and refresh buf.lock")
 	cmd.Flags().BoolVar(&o.rubyFlag, ecosystemRuby, false, "Run bundle update beside each Gemfile.lock")
+	cmd.Flags().BoolVar(&o.terraformFlag, ecosystemTerraform, false, "Upgrade registry module versions in .tf files, and providers when terraform.providers is set")
 	cmd.Flags().BoolVar(&o.all, "all", false, "Upgrade the ecosystems listed in dependencies.upgrade")
 	cmd.Flags().StringVar(&o.goVersion, "go-version", "", "Move Go to this exact release, overriding the target and any existing drift")
 	cmd.Flags().BoolVar(&o.dryRun, "dry-run", false, "Plan and verify without writing: print each pin change and command")
@@ -112,13 +119,14 @@ catch drift from Dependabot and hand edits.`,
 }
 
 type upgradeOptions struct {
-	goFlag    bool
-	miseFlag  bool
-	bufFlag   bool
-	rubyFlag  bool
-	all       bool
-	goVersion string
-	dryRun    bool
+	goFlag        bool
+	miseFlag      bool
+	bufFlag       bool
+	rubyFlag      bool
+	terraformFlag bool
+	all           bool
+	goVersion     string
+	dryRun        bool
 }
 
 func (o *upgradeOptions) enable(ecosystems []string) error {
@@ -135,8 +143,10 @@ func (o *upgradeOptions) enable(ecosystems []string) error {
 			o.bufFlag = true
 		case ecosystemRuby:
 			o.rubyFlag = true
+		case ecosystemTerraform:
+			o.terraformFlag = true
 		default:
-			return fmt.Errorf("dependencies.upgrade lists %q; valid values are go, mise, buf, and ruby", e)
+			return fmt.Errorf("dependencies.upgrade lists %q; valid values are go, mise, buf, ruby, and terraform", e)
 		}
 	}
 
@@ -172,11 +182,12 @@ func defaultEnvironment(cmd *cobra.Command) environment {
 	}
 
 	return environment{
-		Root:     ".",
-		Run:      gosync.ExecRunner{Stdout: cmd.OutOrStdout(), Stderr: cmd.ErrOrStderr()},
-		Resolver: goversion.Resolver{Client: client},
-		Registry: registry.NewClient(client),
-		Plugins:  bsr.Client{HTTP: client},
-		HasMise:  hasMise(),
+		Root:      ".",
+		Run:       gosync.ExecRunner{Stdout: cmd.OutOrStdout(), Stderr: cmd.ErrOrStderr()},
+		Resolver:  goversion.Resolver{Client: client},
+		Registry:  registry.NewClient(client),
+		Plugins:   bsr.Client{HTTP: client},
+		Terraform: tfsync.Client{HTTP: client},
+		HasMise:   hasMise(),
 	}
 }
