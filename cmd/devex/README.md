@@ -47,9 +47,37 @@ devex writes data to stdout and status, warnings, prompts, spinners, and progres
 captures only data. It prompts only when stdin and stderr are terminals. Without one, a command that needs an answer
 fails and names the flag that supplies it, such as `pass --env`.
 
+### Exit codes
+
+The exit code says what kind of error ended a run, so a script can decide whether to retry. The error line on stderr
+names the same category and code, such as `Error (usage, exit 2): unknown flag: --bogus`. A general failure prints just
+`Error: <message>`.
+
+| Code  | Category      | Meaning                                                                                                                                       |
+| ----- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`   | -             | Success.                                                                                                                                      |
+| `1`   | `failure`     | Any other error, such as a failed git command or an API rejecting a request.                                                                  |
+| `2`   | `usage`       | Unknown command or flag, bad flag value, flags that don't combine, or a prompt's flag missing off a terminal. Prints where to read the usage. |
+| `3`   | `config`      | A config directory or file is missing, unreadable, or invalid, such as an unknown key in `.sre/*.yaml`.                                       |
+| `4`   | `auth`        | Credentials missing, rejected, or without permission: no GitHub token, unset `JIRA_API_KEY`, HTTP 401/403.                                    |
+| `5`   | `unavailable` | GitHub or Jira rate-limited, failing (HTTP 5xx), or timed out. Retrying later may succeed.                                                    |
+| `130` | `cancelled`   | Ctrl-C, SIGTERM, or Esc at a prompt.                                                                                                          |
+
+Codes 2, 3, and 4 fail again until the command line, config, or credentials change; only 5 is worth retrying as is.
+
 ---
 
 ## Subcommands
+
+### Analyze
+
+Analyze code and services. The analyzers are being rebuilt, so `devex analyze` has no subcommands yet.
+
+```shell
+devex analyze
+```
+
+---
 
 ### Localize
 
@@ -130,8 +158,6 @@ Site Reliability Engineering toolbox for common operational tasks.
 - [dependencies](../../internal/sre/dependencies/README.md) - Upgrade dependencies and keep every Go version pin in step
 - [vulnerabilities](../../internal/sre/vulnerabilities/README.md) - List open GitHub code scanning, Dependabot, and
   secret scanning alerts, and file Jira tickets for them
-- analyze - Code analysis operations, including [slos](../../internal/sre/analyze/slos/README.md): score OpenSLO SLOs
-  against Datadog, with an error budget for each
 
 **Usage:**
 
@@ -250,24 +276,6 @@ vulnerabilities:
 
 See the [vulnerabilities README](../../internal/sre/vulnerabilities/README.md) for every flag, severity mapping, and
 ticket field.
-
-#### SLOs
-
-Score the SLOs in an OpenSLO v1 file against Datadog, each over its own time window, with a verdict, an error budget,
-and an action for each. Nothing has to be set up in the repository it runs in: export the keys and pass the file. An org
-on a Datadog site other than `datadoghq.com` also sets `DD_SITE`.
-
-```shell
-export DD_API_KEY=... DD_APP_KEY=...
-
-# Score every SLO in the file.
-devex sre analyze slos --slo-file slos/orders.yaml
-
-# Write a self-contained HTML report of one service, only once the run succeeds.
-devex sre analyze slos --slo-file slos/all.yaml --group orders --format html --out slo-risk.html
-```
-
-See the [slos README](../../internal/sre/analyze/slos/README.md) for every flag and verdict.
 
 ---
 

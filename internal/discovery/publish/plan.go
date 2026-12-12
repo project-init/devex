@@ -14,6 +14,7 @@ import (
 	"github.com/project-init/devex/internal/discovery/domain"
 	"github.com/project-init/devex/internal/discovery/provider"
 	"github.com/project-init/devex/internal/discovery/source"
+	"github.com/project-init/devex/internal/exitcode"
 )
 
 // PlanOptions selects how a plan treats work already published. Sync reads the remote and plans
@@ -32,7 +33,7 @@ func CreatePlan(
 	options PlanOptions,
 ) (*provider.Plan, error) {
 	if options.Force && !options.Sync {
-		return nil, fmt.Errorf("--force requires --sync")
+		return nil, exitcode.Newf(exitcode.Usage, "--force requires --sync")
 	}
 	input := provider.PlanInput{
 		WorkBreakdown: bundle.WorkBreakdown,

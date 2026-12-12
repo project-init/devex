@@ -1,7 +1,7 @@
 ##@ Commands
 
 [tasks.analyze]
-run = "mise sre analyze"
+run = "go run cmd/devex/main.go analyze"
 
 [tasks.keygen]
 run = "mise sre keygen"

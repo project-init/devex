@@ -27,6 +27,12 @@ devex <subcommand> [options]
 
 ## Available Subcommands
 
+- **[analyze](cmd/devex/README.md#analyze)** - Analyze code and services (no analyzers yet)
+
+  ```bash
+  devex analyze
+  ```
+
 - **[sre](cmd/devex/README.md#sre)** - Site Reliability Engineering toolbox for operational tasks
 
   ```bash

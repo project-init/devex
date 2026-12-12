@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/project-init/devex/internal/exitcode"
 	"github.com/project-init/devex/internal/sre/config"
 	"github.com/project-init/devex/internal/strictyaml"
 )
@@ -43,46 +44,63 @@ func TestResolveSettingsFlagsReplaceConfig(t *testing.T) {
 }
 
 func TestResolveSettingsErrors(t *testing.T) {
+	repo := []string{"a/b"}
 	cases := map[string]struct {
-		cfg  config.VulnerabilitiesConfiguration
-		want string
+		cfg   config.VulnerabilitiesConfiguration
+		flags overrides
+		want  string
+		code  exitcode.Code
 	}{
-		"no repositories": {config.VulnerabilitiesConfiguration{}, "no repositories"},
-		"bad repository":  {config.VulnerabilitiesConfiguration{Repositories: []string{"devex"}}, "owner/name"},
-		"bad source": {
-			config.VulnerabilitiesConfiguration{Repositories: []string{"a/b"}, Sources: []string{"codeql"}}, "unknown source",
+		"no repositories": {config.VulnerabilitiesConfiguration{}, overrides{}, "no repositories", exitcode.Usage},
+		"bad repository in config": {
+			config.VulnerabilitiesConfiguration{Repositories: []string{"devex"}}, overrides{}, "owner/name", exitcode.Config,
 		},
-		"bad severity": {
-			config.VulnerabilitiesConfiguration{Repositories: []string{"a/b"}, MinimumSeverity: "urgent"}, "unknown severity",
+		"bad repository flag": {
+			config.VulnerabilitiesConfiguration{}, overrides{Repositories: []string{"devex"}}, "owner/name", exitcode.Usage,
+		},
+		"bad source in config": {
+			config.VulnerabilitiesConfiguration{Repositories: repo, Sources: []string{"codeql"}}, overrides{}, "unknown source", exitcode.Config,
+		},
+		"bad source flag": {
+			config.VulnerabilitiesConfiguration{Repositories: repo}, overrides{Sources: []string{"codeql"}}, "unknown source", exitcode.Usage,
+		},
+		"bad severity in config": {
+			config.VulnerabilitiesConfiguration{Repositories: repo, MinimumSeverity: "urgent"}, overrides{}, "unknown severity", exitcode.Config,
+		},
+		"bad severity flag": {
+			config.VulnerabilitiesConfiguration{Repositories: repo}, overrides{MinimumSeverity: "urgent"}, "unknown severity", exitcode.Usage,
 		},
 		"jira without project": {
 			config.VulnerabilitiesConfiguration{
-				Repositories: []string{"a/b"},
+				Repositories: repo,
 				Jira:         config.VulnerabilitiesJiraConfiguration{BaseURL: "https://example.atlassian.net"},
-			}, "projectKey",
+			}, overrides{}, "projectKey", exitcode.Config,
 		},
 		"jira parent not a key": {
 			config.VulnerabilitiesConfiguration{
-				Repositories: []string{"a/b"},
+				Repositories: repo,
 				Jira: config.VulnerabilitiesJiraConfiguration{
 					BaseURL: "https://example.atlassian.net", ProjectKey: "SEC", Parent: "https://example.atlassian.net/browse/INIT-858",
 				},
-			}, "must be a Jira issue key",
+			}, overrides{}, "must be a Jira issue key", exitcode.Config,
 		},
 		"jira label with space": {
 			config.VulnerabilitiesConfiguration{
-				Repositories: []string{"a/b"},
+				Repositories: repo,
 				Jira: config.VulnerabilitiesJiraConfiguration{
 					BaseURL: "https://example.atlassian.net", ProjectKey: "SEC", Labels: []string{"needs triage"},
 				},
-			}, "whitespace",
+			}, overrides{}, "whitespace", exitcode.Config,
 		},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, err := resolveSettings(tc.cfg, overrides{})
+			_, err := resolveSettings(tc.cfg, tc.flags)
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
-				t.Errorf("err = %v, want one mentioning %q", err, tc.want)
+				t.Fatalf("err = %v, want one mentioning %q", err, tc.want)
+			}
+			if code, _ := exitcode.Marked(err); code != tc.code {
+				t.Errorf("code = %s, want %s", code.Label(), tc.code.Label())
 			}
 		})
 	}

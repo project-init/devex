@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"time"
 
+	"github.com/project-init/devex/internal/exitcode"
 	"github.com/project-init/devex/internal/sre/config"
 	"github.com/project-init/devex/internal/sre/dependencies/bsr"
 	"github.com/project-init/devex/internal/sre/dependencies/gosync"
@@ -67,12 +68,12 @@ Gemfile sets. It takes no policy.`,
 				return errors.New("choose at least one of --go, --mise, --buf, --ruby, or --all")
 			}
 			if o.goVersion != "" && !o.goFlag {
-				return errors.New("--go-version requires --go")
+				return exitcode.Newf(exitcode.Usage, "--go-version requires --go")
 			}
 
 			u := ui.New(cmd)
 			if u.JSON() && !o.dryRun {
-				return errors.New("--output json prints the upgrade plan; add --dry-run")
+				return exitcode.Newf(exitcode.Usage, "--output json prints the upgrade plan; add --dry-run")
 			}
 
 			return runUpgrade(cmd.Context(), u, o, cfg, defaultEnvironment(cmd))
@@ -123,7 +124,7 @@ type upgradeOptions struct {
 
 func (o *upgradeOptions) enable(ecosystems []string) error {
 	if len(ecosystems) == 0 {
-		return errors.New("--all reads dependencies.upgrade from .sre config, which lists nothing")
+		return exitcode.Newf(exitcode.Config, "--all reads dependencies.upgrade from .sre config, which lists nothing")
 	}
 	for _, e := range ecosystems {
 		switch e {

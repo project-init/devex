@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/project-init/devex/internal/exitcode"
 	"github.com/project-init/devex/internal/sre/config"
 )
 
@@ -43,39 +44,44 @@ type overrides struct {
 	MinimumSeverity string
 }
 
+// resolveSettings applies flags over cfg. An invalid value is a usage error when a flag gave it
+// and a config error when the config file did.
 func resolveSettings(cfg config.VulnerabilitiesConfiguration, flags overrides) (settings, error) {
 	var resolved settings
 	var err error
 
-	repositories := cfg.Repositories
+	repositories, code := cfg.Repositories, exitcode.Config
 	if len(flags.Repositories) > 0 {
-		repositories = flags.Repositories
+		repositories, code = flags.Repositories, exitcode.Usage
 	}
 	if resolved.Repositories, err = parseRepositories(repositories); err != nil {
-		return settings{}, err
+		if len(repositories) == 0 {
+			code = exitcode.Usage // nothing was given anywhere; --repo or the config both fix it
+		}
+		return settings{}, exitcode.New(code, err)
 	}
 
-	sources := cfg.Sources
+	sources, code := cfg.Sources, exitcode.Config
 	if len(flags.Sources) > 0 {
-		sources = flags.Sources
+		sources, code = flags.Sources, exitcode.Usage
 	}
 	if resolved.Sources, err = parseSources(sources); err != nil {
-		return settings{}, err
+		return settings{}, exitcode.New(code, err)
 	}
 
 	resolved.MinimumSeverity = SeverityLow
-	minimum := cfg.MinimumSeverity
+	minimum, code := cfg.MinimumSeverity, exitcode.Config
 	if flags.MinimumSeverity != "" {
-		minimum = flags.MinimumSeverity
+		minimum, code = flags.MinimumSeverity, exitcode.Usage
 	}
 	if minimum != "" {
 		if resolved.MinimumSeverity, err = parseSeverity(minimum); err != nil {
-			return settings{}, fmt.Errorf("minimum severity: %w", err)
+			return settings{}, exitcode.Newf(code, "minimum severity: %w", err)
 		}
 	}
 
 	if resolved.Jira, err = parseJira(cfg.Jira); err != nil {
-		return settings{}, err
+		return settings{}, exitcode.New(exitcode.Config, err)
 	}
 	return resolved, nil
 }

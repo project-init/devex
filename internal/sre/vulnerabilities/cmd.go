@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/project-init/devex/internal/exitcode"
 	"github.com/project-init/devex/internal/sre/config"
 	"github.com/project-init/devex/internal/ui"
 	"github.com/spf13/cobra"
@@ -78,10 +79,10 @@ type planned struct {
 
 func run(ctx context.Context, u *ui.UI, s settings, opts options) error {
 	if opts.DryRun && !opts.Convert {
-		return fmt.Errorf("--dry-run applies only with --%s", convertFlag)
+		return exitcode.Newf(exitcode.Usage, "--dry-run applies only with --%s", convertFlag)
 	}
 	if opts.Convert && s.Jira == nil {
-		return fmt.Errorf("--%s needs vulnerabilities.jira.baseUrl and vulnerabilities.jira.projectKey in .sre/vulnerabilities.yaml", convertFlag)
+		return exitcode.Newf(exitcode.Config, "--%s needs vulnerabilities.jira.baseUrl and vulnerabilities.jira.projectKey in .sre/vulnerabilities.yaml", convertFlag)
 	}
 
 	client, err := newGitHubClient()

@@ -2,7 +2,6 @@ package sre
 
 import (
 	"github.com/project-init/devex/internal/configdir"
-	"github.com/project-init/devex/internal/sre/analyze"
 	"github.com/project-init/devex/internal/sre/config"
 	"github.com/project-init/devex/internal/sre/dependencies"
 	"github.com/project-init/devex/internal/sre/keygen"
@@ -53,7 +52,6 @@ func Command() *cobra.Command {
 	configdir.AddFlag(rootCmd, &sreConfigFile, defaultConfigDir)
 
 	// Sub Commands (Tools)
-	rootCmd.AddCommand(analyze.Command())
 	rootCmd.AddCommand(dependencies.Command())
 	rootCmd.AddCommand(keygen.Command())
 	rootCmd.AddCommand(postgres.Command())

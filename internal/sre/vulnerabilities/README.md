@@ -99,3 +99,6 @@ devex sre vulnerabilities --output json
 - **Ticket content.** The summary reads `[<owner>/<repo>] <severity> <source> alert #<n>: <title>`. The description
   links the alert and lists its facts: package, manifest, vulnerable and patched versions, GHSA and CVE for Dependabot;
   tool, rule, location, and message for code scanning; and GitHub's description of the problem.
+- **Exit codes.** A bad flag exits 2 and a bad `vulnerabilities` config value exits 3; missing GitHub or Jira
+  credentials exit 4, and a GitHub or Jira rate limit or outage exits 5. See
+  [exit codes](../../../cmd/devex/README.md#exit-codes).

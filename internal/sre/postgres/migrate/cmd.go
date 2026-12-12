@@ -9,6 +9,7 @@ import (
 	"time"
 
 	ecstypes "github.com/aws/aws-sdk-go-v2/service/ecs/types"
+	"github.com/project-init/devex/internal/exitcode"
 	"github.com/project-init/devex/internal/ui"
 	"github.com/spf13/cobra"
 )
@@ -56,7 +57,7 @@ func Command() *cobra.Command {
 				return fmt.Errorf("missing required parameters: %s", strings.Join(missing, ", "))
 			}
 			if opts.waitTimeout <= 0 {
-				return fmt.Errorf("--wait-timeout must be positive, got %s", opts.waitTimeout)
+				return exitcode.Newf(exitcode.Usage, "--wait-timeout must be positive, got %s", opts.waitTimeout)
 			}
 
 			return runMigration(cmd.Context(), u, opts, awsClients)

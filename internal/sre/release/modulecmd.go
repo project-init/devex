@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/project-init/devex/internal/exitcode"
 	"github.com/project-init/devex/internal/sre/config"
 	"github.com/project-init/devex/internal/ui"
 	"github.com/project-init/gommon/pkg/githubclient"
@@ -51,11 +52,11 @@ var errPickModulesNeedsTerminal = fmt.Errorf("a bare --%s picks modules at a pro
 func validateModuleFlags(u session, f flags, allowMajor bool) (bumpType, error) {
 	switch {
 	case f.module != "" && f.changed:
-		return 0, fmt.Errorf("--%s cannot combine with --%s: pass --%s=<provider>/<name> for one module, or --%s alone for every module with changes", moduleFlag, changedFlag, moduleFlag, changedFlag)
+		return 0, exitcode.Newf(exitcode.Usage, "--%s cannot combine with --%s: pass --%s=<provider>/<name> for one module, or --%s alone for every module with changes", moduleFlag, changedFlag, moduleFlag, changedFlag)
 	case f.pickingModules() && f.bump != "":
-		return 0, fmt.Errorf("--%s cannot combine with a bare --%s, which asks each picked module's bump: pass --%s=<provider>/<name> --%s %s for one module", bumpFlag, moduleFlag, moduleFlag, bumpFlag, f.bump)
+		return 0, exitcode.Newf(exitcode.Usage, "--%s cannot combine with a bare --%s, which asks each picked module's bump: pass --%s=<provider>/<name> --%s %s for one module", bumpFlag, moduleFlag, moduleFlag, bumpFlag, f.bump)
 	case f.changed && f.bump != "":
-		return 0, fmt.Errorf("--%s cannot combine with --%s, which releases each module with its suggested bump: pass --%s=<provider>/<name> --%s %s for one module", bumpFlag, changedFlag, moduleFlag, bumpFlag, f.bump)
+		return 0, exitcode.Newf(exitcode.Usage, "--%s cannot combine with --%s, which releases each module with its suggested bump: pass --%s=<provider>/<name> --%s %s for one module", bumpFlag, changedFlag, moduleFlag, bumpFlag, f.bump)
 	case f.pickingModules():
 		if !u.Interactive() || u.JSON() {
 			return 0, errPickModulesNeedsTerminal
@@ -68,7 +69,7 @@ func validateModuleFlags(u session, f flags, allowMajor bool) (bumpType, error) 
 		return 0, nil
 	}
 	if !moduleName.MatchString(f.module) {
-		return 0, fmt.Errorf("--%s must name a module under %s/ as <provider>/<name>, such as aws/s3, got %q", moduleFlag, modulesDir, f.module)
+		return 0, exitcode.Newf(exitcode.Usage, "--%s must name a module under %s/ as <provider>/<name>, such as aws/s3, got %q", moduleFlag, modulesDir, f.module)
 	}
 	return validateFlags(u, f, allowMajor)
 }
@@ -307,9 +308,9 @@ func sinceLabel(plan modulePlan) string {
 
 func unknownModuleError(module string, modules []string) error {
 	if len(modules) == 0 {
-		return fmt.Errorf("--%s=%s: origin/%s has no modules under %s/<provider>/<name>/", moduleFlag, module, releaseBaseBranch, modulesDir)
+		return exitcode.Newf(exitcode.Usage, "--%s=%s: origin/%s has no modules under %s/<provider>/<name>/", moduleFlag, module, releaseBaseBranch, modulesDir)
 	}
-	return fmt.Errorf("--%s=%s: origin/%s has no %s/%s/; modules: %s", moduleFlag, module, releaseBaseBranch, modulesDir, module, strings.Join(modules, ", "))
+	return exitcode.Newf(exitcode.Usage, "--%s=%s: origin/%s has no %s/%s/; modules: %s", moduleFlag, module, releaseBaseBranch, modulesDir, module, strings.Join(modules, ", "))
 }
 
 func plural(n int, one, many string) string {

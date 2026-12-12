@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/google/go-github/v74/github"
+	"github.com/project-init/devex/internal/exitcode"
 	"github.com/project-init/devex/internal/ui"
 	"github.com/project-init/gommon/pkg/githubclient"
 )
@@ -434,7 +435,7 @@ func truncateRunes(s string, maxRunes int) string {
 
 func githubAuthError(err error) error {
 	if errors.Is(err, githubclient.ErrAuthUnavailable) {
-		return fmt.Errorf("GitHub auth required (run `gh auth login` or set GITHUB_TOKEN)")
+		return exitcode.Newf(exitcode.Auth, "GitHub auth required (run `gh auth login` or set GITHUB_TOKEN)")
 	}
 	return err
 }

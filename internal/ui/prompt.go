@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"charm.land/huh/v2"
+
+	"github.com/project-init/devex/internal/exitcode"
 )
 
 // ErrAborted is returned when the user leaves a prompt with Ctrl-C or Esc.
@@ -105,7 +107,7 @@ func (u *UI) Choose(ctx context.Context, title string, options []Option, presele
 		}
 		values[index] = option.Value
 	}
-	return "", fmt.Errorf("--%s must be one of %s, got %q", flag, strings.Join(values, ", "), flagValue)
+	return "", exitcode.Newf(exitcode.Usage, "--%s must be one of %s, got %q", flag, strings.Join(values, ", "), flagValue)
 }
 
 // Confirm asks a yes-or-no question. --yes answers it. Without a terminal and without --yes it
