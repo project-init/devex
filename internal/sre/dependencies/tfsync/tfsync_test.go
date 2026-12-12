@@ -2,8 +2,10 @@ package tfsync
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -117,5 +119,92 @@ func TestPlanProvidersAndKeep(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
 		}
+	}
+}
+
+// hostRegistry lists versions per host, then per address. An address a host lacks is not found.
+type hostRegistry map[string]map[string][]string
+
+func (h hostRegistry) Versions(_ context.Context, _ Kind, host, address string) ([]string, error) {
+	versions, ok := h[host][address]
+	if !ok {
+		return nil, fmt.Errorf("%s on %s: %w", address, host, ErrNotFound)
+	}
+
+	return versions, nil
+}
+
+func TestPlanPublicRegistry(t *testing.T) {
+	const tf = `module "secret" {
+  source  = "project-init/secret/aws"
+  version = "0.1.0"
+}
+
+module "only_tofu" {
+  source  = "project-init/sqs/aws"
+  version = "0.1.0"
+}
+
+module "private" {
+  source  = "app.terraform.io/acme/vpc/aws"
+  version = "1.0.0"
+}
+`
+	reg := hostRegistry{
+		terraformRegistry: {
+			"project-init/secret/aws": {"0.1.0", "0.2.0"},
+		},
+		opentofuRegistry: {
+			"project-init/secret/aws": {"0.1.0", "0.2.0", "0.3.1"},
+			"project-init/sqs/aws":    {"0.1.0", "0.1.1"},
+		},
+		"app.terraform.io": {
+			"acme/vpc/aws": {"1.0.0", "1.1.0"},
+		},
+	}
+	tests := []struct {
+		registry string
+		want     []string
+	}{
+		{"", []string{"0.2.0", "0.1.1", "1.1.0"}},
+		{RegistryTerraform, []string{"0.2.0", "0.1.1", "1.1.0"}},
+		{RegistryOpenTofu, []string{"0.3.1", "0.1.1", "1.1.0"}},
+		{RegistryBoth, []string{"0.3.1", "0.1.1", "1.1.0"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.registry, func(t *testing.T) {
+			root := t.TempDir()
+			if err := os.WriteFile(filepath.Join(root, "main.tf"), []byte(tf), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			p := Planner{
+				Root:           root,
+				Constraint:     ConstraintKeep,
+				PublicRegistry: tt.registry,
+				Registry:       reg,
+				ListFiles:      func(string) ([]string, error) { return []string{"main.tf"}, nil },
+			}
+			got, err := p.Plan(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got.Warnings) != 0 {
+				t.Errorf("warnings = %v, want none", got.Warnings)
+			}
+			var to []string
+			for _, c := range got.Changes {
+				to = append(to, c.To)
+			}
+			if !slices.Equal(to, tt.want) {
+				t.Errorf("versions = %v, want %v", to, tt.want)
+			}
+		})
+	}
+}
+
+func TestPlanUnknownPublicRegistry(t *testing.T) {
+	_, err := Planner{Root: t.TempDir(), PublicRegistry: "github", Registry: hostRegistry{}}.Plan(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "terraform.registry") {
+		t.Errorf("err = %v, want one naming terraform.registry", err)
 	}
 }

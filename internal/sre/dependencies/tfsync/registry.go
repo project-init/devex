@@ -19,28 +19,18 @@ const (
 	maxBody           = 32 << 20
 )
 
-// Client lists versions from the Terraform and OpenTofu registry APIs. It is safe for
-// concurrent use.
+// Client lists versions from a Terraform or OpenTofu registry API. It is safe for concurrent
+// use.
 type Client struct {
 	// HTTP is the client used for every request. Nil uses http.DefaultClient.
 	HTTP *http.Client
 }
 
-// Versions implements Registry. With no host it asks registry.terraform.io, then
-// registry.opentofu.org when the first does not list the address.
+// Versions implements Registry. An empty host asks registry.terraform.io.
 func (c Client) Versions(ctx context.Context, kind Kind, host, address string) ([]string, error) {
-	if host != "" {
-		return c.versions(ctx, kind, host, address)
+	if host == "" {
+		host = terraformRegistry
 	}
-	versions, err := c.versions(ctx, kind, terraformRegistry, address)
-	if errors.Is(err, ErrNotFound) {
-		return c.versions(ctx, kind, opentofuRegistry, address)
-	}
-
-	return versions, err
-}
-
-func (c Client) versions(ctx context.Context, kind Kind, host, address string) ([]string, error) {
 	u := url.URL{Scheme: "https", Host: host, Path: "/v1/" + string(kind) + "s/" + address + "/versions"}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {

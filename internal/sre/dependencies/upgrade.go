@@ -228,7 +228,7 @@ func plan(ctx context.Context, o upgradeOptions, cfg config.DependenciesConfigur
 	if o.terraformFlag {
 		wg.Go(func() {
 			tf := cfg.Terraform
-			planner := tfsync.Planner{Root: env.Root, Policies: tf.Policies, Providers: tf.Providers, Constraint: tf.Constraint, Exclude: append(slices.Clone(cfg.Go.Exclude), tf.Exclude...), Registry: env.Terraform, ListFiles: list}
+			planner := tfsync.Planner{Root: env.Root, Policies: tf.Policies, Providers: tf.Providers, Constraint: tf.Constraint, PublicRegistry: tf.Registry, Exclude: append(slices.Clone(cfg.Go.Exclude), tf.Exclude...), Registry: env.Terraform, ListFiles: list}
 			p.terraform, tfErr = planner.Plan(ctx)
 		})
 	}

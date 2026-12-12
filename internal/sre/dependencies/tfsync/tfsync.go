@@ -5,6 +5,7 @@ package tfsync
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path"
 	"regexp"
@@ -25,6 +26,18 @@ const (
 	ConstraintKeep = "keep"
 )
 
+// Public registries a source without a host resolves against.
+const (
+	// RegistryTerraform asks registry.terraform.io, then registry.opentofu.org when the first does
+	// not list the address. It is the default.
+	RegistryTerraform = "terraform"
+	// RegistryOpenTofu asks registry.opentofu.org, then registry.terraform.io when the first does
+	// not list the address.
+	RegistryOpenTofu = "opentofu"
+	// RegistryBoth asks both and merges their versions, so the newest release on either wins.
+	RegistryBoth = "both"
+)
+
 // Kind is the kind of registry entry a version pins.
 type Kind string
 
@@ -36,7 +49,8 @@ const (
 // Registry lists the published versions of a module or provider.
 type Registry interface {
 	// Versions returns every version the registry at host lists for address: namespace/name/system
-	// for a module, namespace/type for a provider. An empty host means the public registries.
+	// for a module, namespace/type for a provider. It returns an error wrapping ErrNotFound when
+	// the registry does not list the address.
 	Versions(ctx context.Context, kind Kind, host, address string) ([]string, error)
 }
 
@@ -51,8 +65,11 @@ type Planner struct {
 	// Constraint is ConstraintPessimistic or ConstraintKeep. Empty means ConstraintPessimistic.
 	Constraint string
 	// Exclude lists globs skipped on top of pins.DefaultExclude.
-	Exclude  []string
-	Registry Registry
+	Exclude []string
+	// PublicRegistry is RegistryTerraform, RegistryOpenTofu, or RegistryBoth: where a source
+	// without a host resolves. Empty means RegistryTerraform.
+	PublicRegistry string
+	Registry       Registry
 	// ListFiles returns the repository's files relative to Root. Nil uses pins.GitFiles.
 	ListFiles func(root string) ([]string, error)
 }
@@ -90,6 +107,10 @@ func (p Planner) Plan(ctx context.Context) (Plan, error) {
 	default:
 		return Plan{}, fmt.Errorf("terraform.constraint %q is unknown; valid values are %q and %q", style, ConstraintPessimistic, ConstraintKeep)
 	}
+	public, err := publicHosts(p.PublicRegistry)
+	if err != nil {
+		return Plan{}, err
+	}
 	excluded, err := pins.Matcher(p.Exclude)
 	if err != nil {
 		return Plan{}, err
@@ -124,7 +145,13 @@ func (p Planner) Plan(ctx context.Context) (Plan, error) {
 	}
 
 	versions := lookup.All(ctx, keys, func(ctx context.Context, k key) ([]string, error) {
-		return p.Registry.Versions(ctx, k.kind, k.host, k.address)
+		if k.host != "" {
+			return p.Registry.Versions(ctx, k.kind, k.host, k.address)
+		}
+		if p.PublicRegistry == RegistryBoth {
+			return merged(ctx, p.Registry, k.kind, public, k.address)
+		}
+		return fallback(ctx, p.Registry, k.kind, public, k.address)
 	})
 	failed := map[string]bool{}
 	for _, r := range refs {
@@ -157,6 +184,62 @@ func (p Planner) Plan(ctx context.Context) (Plan, error) {
 	})
 
 	return plan, nil
+}
+
+// publicHosts returns the registry hosts a source without a host resolves against, in the
+// order to ask them.
+func publicHosts(name string) ([]string, error) {
+	switch name {
+	case "", RegistryTerraform, RegistryBoth:
+		return []string{terraformRegistry, opentofuRegistry}, nil
+	case RegistryOpenTofu:
+		return []string{opentofuRegistry, terraformRegistry}, nil
+	default:
+		return nil, fmt.Errorf("terraform.registry %q is unknown; valid values are %q, %q, and %q", name, RegistryTerraform, RegistryOpenTofu, RegistryBoth)
+	}
+}
+
+// fallback returns the versions the first host that lists address has.
+func fallback(ctx context.Context, r Registry, kind Kind, hosts []string, address string) ([]string, error) {
+	var err error
+	for _, host := range hosts {
+		var versions []string
+		versions, err = r.Versions(ctx, kind, host, address)
+		if !errors.Is(err, ErrNotFound) {
+			return versions, err
+		}
+	}
+
+	return nil, err
+}
+
+// merged returns every version any host lists, once each. A host that does not list address
+// adds nothing; any other failure fails the lookup, so a partial list never looks complete.
+func merged(ctx context.Context, r Registry, kind Kind, hosts []string, address string) ([]string, error) {
+	var out []string
+	found := false
+	var notFound error
+	for _, host := range hosts {
+		versions, err := r.Versions(ctx, kind, host, address)
+		if errors.Is(err, ErrNotFound) {
+			notFound = err
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		found = true
+		for _, v := range versions {
+			if !slices.Contains(out, v) {
+				out = append(out, v)
+			}
+		}
+	}
+	if !found {
+		return nil, notFound
+	}
+
+	return out, nil
 }
 
 var constraintPattern = regexp.MustCompile(`^(~>|=)?\s*(v?\d+(?:\.\d+){0,2})$`)

@@ -51,4 +51,8 @@ type TerraformDependenciesConfiguration struct {
 	Constraint string `yaml:"constraint"`
 	// Exclude lists globs skipped during discovery, on top of .gitignore.
 	Exclude []string `yaml:"exclude"`
+	// Registry is "terraform" (the default), which asks registry.terraform.io first, "opentofu",
+	// which asks registry.opentofu.org first, or "both", which merges the versions of each. A
+	// source that names a host asks only that host.
+	Registry string `yaml:"registry"`
 }
