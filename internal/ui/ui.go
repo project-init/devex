@@ -39,10 +39,14 @@ const YesFlag = "yes"
 // command without it.
 const JSONAnnotation = "devex.ui/json"
 
+// JSONDefaultAnnotation marks a command whose output defaults to json, such as one whose output
+// is read by agents. It implies JSONAnnotation; --output text still selects text.
+const JSONDefaultAnnotation = "devex.ui/json-default"
+
 // AddFlags registers the global output flags on the root command.
 func AddFlags(root *cobra.Command) {
 	flags := root.PersistentFlags()
-	flags.StringP(outputFlag, "o", string(FormatText), "output format: text or json")
+	flags.StringP(outputFlag, "o", string(FormatText), "output format: text or json; some commands default to json")
 	flags.BoolP(quietFlag, "q", false, "print only data, warnings, and errors")
 	flags.Bool(noColorFlag, false, "disable color and styling")
 	flags.BoolP(YesFlag, "y", false, "answer yes to every confirmation")
@@ -50,11 +54,11 @@ func AddFlags(root *cobra.Command) {
 
 // Validate rejects an unknown --output value, and json on a command without JSONAnnotation.
 func Validate(cmd *cobra.Command) error {
-	switch format := Format(flagString(cmd, outputFlag)); format {
+	switch format := outputFormat(cmd); format {
 	case "", FormatText:
 		return nil
 	case FormatJSON:
-		if cmd.Annotations[JSONAnnotation] != "true" {
+		if cmd.Annotations[JSONAnnotation] != "true" && cmd.Annotations[JSONDefaultAnnotation] != "true" {
 			return fmt.Errorf("%s supports only --output text", cmd.CommandPath())
 		}
 		return nil
@@ -93,7 +97,7 @@ type UI struct {
 // New builds a UI from cmd's streams and the global flags.
 func New(cmd *cobra.Command) *UI {
 	return NewWithStreams(cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr(), Options{
-		Format:  Format(flagString(cmd, outputFlag)),
+		Format:  outputFormat(cmd),
 		Quiet:   flagBool(cmd, quietFlag),
 		Yes:     flagBool(cmd, YesFlag),
 		NoColor: flagBool(cmd, noColorFlag),
@@ -208,6 +212,15 @@ func (u *UI) lifted(write func()) {
 	if u.liveLine != "" {
 		_, _ = io.WriteString(u.err, u.liveLine)
 	}
+}
+
+// outputFormat is the --output value, or json when the flag is unset on a command marked with
+// JSONDefaultAnnotation.
+func outputFormat(cmd *cobra.Command) Format {
+	if flag := cmd.Flag(outputFlag); flag != nil && !flag.Changed && cmd.Annotations[JSONDefaultAnnotation] == "true" {
+		return FormatJSON
+	}
+	return Format(flagString(cmd, outputFlag))
 }
 
 func flagString(cmd *cobra.Command, name string) string {

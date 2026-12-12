@@ -157,6 +157,29 @@ func TestValidateOutputFormat(t *testing.T) {
 	}
 }
 
+func TestJSONDefaultAnnotation(t *testing.T) {
+	newCmd := func(args ...string) *cobra.Command {
+		root := &cobra.Command{Use: "devex"}
+		AddFlags(root)
+		child := &cobra.Command{
+			Use:         "child",
+			Annotations: map[string]string{JSONDefaultAnnotation: "true"},
+			Run:         func(*cobra.Command, []string) {},
+		}
+		root.AddCommand(child)
+		if err := root.PersistentFlags().Parse(args); err != nil {
+			t.Fatal(err)
+		}
+		return child
+	}
+	if cmd := newCmd(); !New(cmd).JSON() || Validate(cmd) != nil {
+		t.Errorf("unset --output: JSON() = %v, Validate = %v; want json, accepted", New(cmd).JSON(), Validate(cmd))
+	}
+	if cmd := newCmd("--output", "text"); New(cmd).JSON() {
+		t.Error("--output text on a json-default command chose json, want text")
+	}
+}
+
 func TestProgressWithoutTerminalPrintsFinalCount(t *testing.T) {
 	var errOut bytes.Buffer
 	u := newUI(strings.NewReader(""), &bytes.Buffer{}, &errOut, Options{}, env(nil), terminalsOnly)
