@@ -48,6 +48,7 @@ A `.sre` directory is optional for these commands. Without one, they run on the 
 | `--mise`          | Upgrade mise tools within their policies; only `--go` moves Go                                    |
 | `--buf`           | Move `buf.gen.yaml` plugins and inputs within their policies, regenerate, and refresh `buf.lock`  |
 | `--ruby`          | Run `bundle update` beside each `Gemfile.lock`; it takes no policy                                |
+| `--terraform`     | Move registry module versions in `.tf` files, and providers when `terraform.providers` is set     |
 | `--all`           | Enable the ecosystems in `dependencies.upgrade`                                                   |
 | `--go-version`    | Move Go to this published release, ignoring `target` and waiving existing drift                   |
 | `--dry-run`       | Resolve the target and verify image tags, then print each change and command without running them |
@@ -60,7 +61,7 @@ Every field is optional.
 
 ```yaml
 dependencies:
-  upgrade: [mise, go, buf, ruby] # what --all runs
+  upgrade: [mise, go, buf, ruby, terraform] # what --all runs
   go:
     target: patch # patch | latest
     directive: none # none | minor | exact
@@ -71,6 +72,12 @@ dependencies:
     policies: {} # tool key → latest | minor | patch | pin
   buf:
     policies: {} # remote plugin or git_repo → latest | minor | patch | pin
+  terraform:
+    policies: {} # registry source → latest | minor | patch | pin
+    providers: false # also move required_providers versions
+    constraint: "~>" # ~> | keep; how an exact version is written
+    exclude: [] # globs skipped on top of .gitignore
+    registry: terraform # terraform | opentofu | both; where a source without a host resolves
 ```
 
 ### `target`
@@ -271,7 +278,15 @@ When an ARG supplies a Dockerfile's version, devex also searches the rest of the
 5. **Verify.** Run `check`; any drift fails the run.
 6. **`--ruby`.** Run `bundle update` in the directory of every tracked `Gemfile.lock` that has a `Gemfile` beside it,
    skipping `testdata/`, `vendor/`, and `dependencies.go.exclude`. Each update moves gems within the constraints its
-   `Gemfile` sets; no policy caps it. Bundler must be on `PATH`, or the run fails.
+   `Gemfile` sets; no policy caps it. Bundler must be on `PATH`, or the run fails. `--terraform` (after Ruby) rewrites
+   each registry module `version` in tracked `.tf` files (and `required_providers` versions when `terraform.providers`
+   is true) across every directory in one batch. `terraform.registry` picks where a source without a host resolves:
+   `terraform` (default) asks the Terraform registry, then the OpenTofu registry when it does not list the address;
+   `opentofu` asks them in the other order; `both` merges the versions of each, so a release published to only one
+   registry is still found. A source that names a host asks only that host. A `~>` constraint keeps its precision, as
+   `~> 5.1` to `~> 5.9`; an exact version becomes `~>` unless `terraform.constraint` is `keep`. Ranges with a comma or
+   upper bound, local paths, and `git::` sources stay put. It edits only `.tf` files and runs no `init`, so refresh
+   `.terraform.lock.hcl` yourself.
 7. **`--buf`.** Rewrite the plugin versions and input tags in each `buf.gen*.yaml`, with each git input that follows a
    Go module moved to the version `go.mod` now requires, run `buf dep update` beside every `buf.yaml` that declares
    `deps`, then run `buf generate` from the directory of every template that changed, so committed output follows. When

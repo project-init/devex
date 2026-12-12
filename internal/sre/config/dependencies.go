@@ -1,7 +1,7 @@
 package config
 
 type DependenciesConfiguration struct {
-	// Upgrade lists the ecosystems `upgrade --all` runs: mise, go, buf, and ruby.
+	// Upgrade lists the ecosystems `upgrade --all` runs: mise, go, buf, ruby, and terraform.
 	Upgrade []string `yaml:"upgrade"`
 	// Go configures how a Go upgrade keeps the repository's version pins in sync.
 	Go GoDependenciesConfiguration `yaml:"go"`
@@ -10,6 +10,8 @@ type DependenciesConfiguration struct {
 	// Buf configures how far each buf.gen.yaml pin may move, keyed by remote plugin name
 	// without a version, or by git_repo URL.
 	Buf PolicyConfiguration `yaml:"buf"`
+	// Terraform configures how an upgrade moves the versions .tf files pin.
+	Terraform TerraformDependenciesConfiguration `yaml:"terraform"`
 }
 
 type PolicyConfiguration struct {
@@ -36,4 +38,21 @@ type GoPinConfiguration struct {
 	Files []string `yaml:"files"`
 	// Pattern is a regular expression whose "version" named group captures the version.
 	Pattern string `yaml:"pattern"`
+}
+
+type TerraformDependenciesConfiguration struct {
+	// Policies maps each registry source, as a .tf file writes it, to latest, minor, patch, or
+	// pin. Unlisted sources use latest.
+	Policies map[string]string `yaml:"policies"`
+	// Providers also upgrades the versions in required_providers. It defaults to false.
+	Providers bool `yaml:"providers"`
+	// Constraint is "~>" (the default), which writes an exact version as a ~> constraint, or
+	// "keep", which leaves an exact version exact.
+	Constraint string `yaml:"constraint"`
+	// Exclude lists globs skipped during discovery, on top of .gitignore.
+	Exclude []string `yaml:"exclude"`
+	// Registry is "terraform" (the default), which asks registry.terraform.io first, "opentofu",
+	// which asks registry.opentofu.org first, or "both", which merges the versions of each. A
+	// source that names a host asks only that host.
+	Registry string `yaml:"registry"`
 }
