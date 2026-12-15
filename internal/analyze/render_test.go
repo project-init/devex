@@ -12,7 +12,7 @@ import (
 )
 
 func TestRunListsNoFindingsAsEmpty(t *testing.T) {
-	report, err := run(context.Background(), "devex analyze x", func(context.Context) (*analyzer.Report, error) {
+	report, err := run(context.Background(), "devex analyze x", analyzer.Scope{}, func(context.Context, analyzer.Scope) (*analyzer.Report, error) {
 		return &analyzer.Report{Summary: "ok"}, nil
 	})
 	if err != nil {
@@ -31,7 +31,7 @@ func TestRunListsNoFindingsAsEmpty(t *testing.T) {
 }
 
 func TestLeavesNamesNestedAnalyzersByPath(t *testing.T) {
-	noop := func(context.Context) (*analyzer.Report, error) { return nil, nil }
+	noop := func(context.Context, analyzer.Scope) (*analyzer.Report, error) { return nil, nil }
 	group := analyzer.Spec{Use: "network", Children: []analyzer.Spec{{Use: "vpc", Run: noop}, {Use: "dns", Run: noop}}}
 	var names []string
 	for _, l := range leaves(group, "") {
