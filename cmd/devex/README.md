@@ -103,6 +103,12 @@ devex analyze infrastructure
 devex analyze infrastructure --all
 ```
 
+List the analyzer tree, with canonical names and aliases, without running any analyzer. It writes JSON by default:
+
+```shell
+devex analyze --list
+```
+
 ---
 
 ### Localize

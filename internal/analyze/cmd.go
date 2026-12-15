@@ -16,17 +16,23 @@ const allFlag = "all"
 
 // Command builds the top-level `devex analyze` command and a command for each analyzer.
 func Command() *cobra.Command {
+	var listAnalyzers bool
 	cmd := &cobra.Command{
 		Use:   "analyze",
 		Short: "Analyze code and services",
 		Long: "Analyze code and services. Each analyzer writes a report to stdout as JSON, for agents to read; " +
 			"pass --output text for text.",
 		// NoArgs rejects an unknown subcommand instead of printing help and exiting 0.
-		Args: cobra.NoArgs,
+		Args:        cobra.NoArgs,
+		Annotations: map[string]string{ui.JSONDefaultAnnotation: "true"},
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if listAnalyzers {
+				return renderListing(ui.New(cmd), list(analyzers()))
+			}
 			return cmd.Help()
 		},
 	}
+	cmd.Flags().BoolVar(&listAnalyzers, listFlag, false, "list every analyzer group and leaf, with aliases, without running any")
 	for _, spec := range analyzers() {
 		cmd.AddCommand(build(spec))
 	}
