@@ -34,7 +34,7 @@ func TestExecuteCreatesJiraIssue(t *testing.T) {
 			t.Fatal(err)
 		}
 		fields := body["fields"].(map[string]any)
-		if fields["summary"] != "Implement audit logs" {
+		if fields["summary"] != "[WI-001] Implement audit logs" {
 			t.Fatalf("fields = %#v", fields)
 		}
 		properties := body["properties"].([]any)
@@ -51,6 +51,7 @@ func TestExecuteCreatesJiraIssue(t *testing.T) {
 		target,
 		provider.Operation{
 			ID:             "create-WI-001",
+			ItemID:         "WI-001",
 			IdempotencyKey: "audit/WI-001",
 			Fields: map[string]any{
 				"project_key":    "DEVEX",
@@ -71,6 +72,17 @@ func TestExecuteCreatesJiraIssue(t *testing.T) {
 	}
 	if stamp.ID != "audit/WI-001" || stamp.Live == "" || stamp.Source["title"] == "" {
 		t.Fatalf("stamp = %#v, want the marker, a live digest, and source digests", stamp)
+	}
+}
+
+func TestUpdatedTitleKeepsOnlyAnExistingPrefix(t *testing.T) {
+	for _, test := range []struct{ current, want string }{
+		{"[WI-001] Old", "[WI-001] New"},
+		{"Old", "New"},
+	} {
+		if got := updatedTitle("WI-001", "New", test.current); got != test.want {
+			t.Fatalf("updatedTitle(%q) = %q, want %q", test.current, got, test.want)
+		}
 	}
 }
 
