@@ -53,6 +53,45 @@ func TestConfirmPlanWithoutTerminalNamesAll(t *testing.T) {
 	}
 }
 
+func TestRenderJSONFindingLocation(t *testing.T) {
+	var out bytes.Buffer
+	u := ui.NewWithStreams(strings.NewReader(""), &out, &bytes.Buffer{}, ui.Options{Format: ui.FormatJSON})
+	report := &analyzer.Report{Findings: []analyzer.Finding{{Resource: "r", File: "a/b.go", Line: 12}}}
+	if err := renderReport(u, report); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"file": "a/b.go"`, `"line": 12`} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("output = %s, want it to contain %s", out.String(), want)
+		}
+	}
+	if strings.Contains(out.String(), "end_line") {
+		t.Errorf("output = %s, want no end_line", out.String())
+	}
+	out.Reset()
+	report.Findings[0].EndLine = 20
+	if err := renderReport(u, report); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), `"end_line": 20`) {
+		t.Errorf("output = %s, want end_line", out.String())
+	}
+}
+
+func TestRenderTextShowsLocationBeforeIssue(t *testing.T) {
+	var out bytes.Buffer
+	u := ui.NewWithStreams(strings.NewReader(""), &out, &bytes.Buffer{}, ui.Options{Format: ui.FormatText, NoColor: true})
+	report := &analyzer.Report{Findings: []analyzer.Finding{{Resource: "r", File: "a/b.go", Line: 12, Issue: "bad thing"}}}
+	if err := renderReport(u, report); err != nil {
+		t.Fatal(err)
+	}
+	s := out.String()
+	loc, issue := strings.Index(s, "a/b.go:12"), strings.Index(s, "bad thing")
+	if loc < 0 || issue < 0 || loc > issue {
+		t.Errorf("output = %q, want a/b.go:12 before the issue", s)
+	}
+}
+
 func TestRenderTextShowsSummaryAndFindings(t *testing.T) {
 	var out bytes.Buffer
 	u := ui.NewWithStreams(strings.NewReader(""), &out, &bytes.Buffer{}, ui.Options{Format: ui.FormatText, NoColor: true})

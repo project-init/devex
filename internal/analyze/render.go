@@ -1,6 +1,8 @@
 package analyze
 
 import (
+	"fmt"
+
 	"github.com/project-init/devex/internal/analyze/analyzer"
 	"github.com/project-init/devex/internal/ui"
 )
@@ -38,7 +40,21 @@ func writeText(u *ui.UI, report *analyzer.Report) {
 	}
 	rows := make([][]string, 0, len(report.Findings))
 	for _, f := range report.Findings {
-		rows = append(rows, []string{string(f.Severity), f.Resource, f.Issue, f.Recommendation})
+		rows = append(rows, []string{string(f.Severity), f.Resource, location(f), f.Issue, f.Recommendation})
 	}
-	u.Table([]string{"Severity", "Resource", "Issue", "Recommendation"}, rows)
+	u.Table([]string{"Severity", "Resource", "Location", "Issue", "Recommendation"}, rows)
+}
+
+// location formats where a finding is: file, file:line, or file:line-end_line; empty without a file.
+func location(f analyzer.Finding) string {
+	if f.File == "" {
+		return ""
+	}
+	if f.Line == 0 {
+		return f.File
+	}
+	if f.EndLine > f.Line {
+		return fmt.Sprintf("%s:%d-%d", f.File, f.Line, f.EndLine)
+	}
+	return fmt.Sprintf("%s:%d", f.File, f.Line)
 }
