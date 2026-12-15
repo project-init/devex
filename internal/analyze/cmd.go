@@ -32,9 +32,13 @@ func Command() *cobra.Command {
 			return cmd.Help()
 		},
 	}
+	flags := &scopeFlags{}
+	cmd.PersistentFlags().StringVar(&flags.path, pathFlag, ".", "checkout to analyze")
+	cmd.PersistentFlags().StringVar(&flags.base, baseFlag, "", "report only on files changed since this commit (read from the checkout's git history, offline)")
+	cmd.PersistentFlags().StringSliceVar(&flags.files, filesFlag, nil, "report only on these files, relative to --path; cannot be combined with --base")
 	cmd.Flags().BoolVar(&listAnalyzers, listFlag, false, "list every analyzer group and leaf, with aliases, without running any")
 	for _, spec := range analyzers() {
-		cmd.AddCommand(build(spec))
+		cmd.AddCommand(build(spec, flags))
 	}
 	return cmd
 }
@@ -48,7 +52,7 @@ func analyzers() []analyzer.Spec {
 // build turns spec into a command. A leaf runs its analyzer; a group runs every analyzer under
 // it once the user confirms the plan or passes --all. Both render JSON unless --output text is
 // passed.
-func build(spec analyzer.Spec) *cobra.Command {
+func build(spec analyzer.Spec, flags *scopeFlags) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:         spec.Use,
 		Aliases:     spec.Aliases,
@@ -58,7 +62,11 @@ func build(spec analyzer.Spec) *cobra.Command {
 	}
 	if spec.Run != nil {
 		cmd.RunE = func(cmd *cobra.Command, args []string) error {
-			report, err := run(cmd.Context(), cmd.CommandPath(), spec.Run)
+			scope, err := flags.resolve(cmd.Context())
+			if err != nil {
+				return err
+			}
+			report, err := run(cmd.Context(), cmd.CommandPath(), scope, spec.Run)
 			if err != nil {
 				return err
 			}
@@ -68,13 +76,13 @@ func build(spec analyzer.Spec) *cobra.Command {
 	}
 
 	for _, child := range spec.Children {
-		cmd.AddCommand(build(child))
+		cmd.AddCommand(build(child, flags))
 	}
 	var all bool
 	cmd.Flags().BoolVar(&all, allFlag, false, "run every analyzer under this command without asking")
 	cmd.Long = spec.Short + ". Runs every analyzer below after you confirm the plan; --all skips the question."
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
-		return runAll(cmd, spec, all)
+		return runAll(cmd, spec, flags, all)
 	}
 	return cmd
 }
@@ -82,7 +90,7 @@ func build(spec analyzer.Spec) *cobra.Command {
 // leaf is one analyzer under a group, named by its path below the group, such as "s3".
 type leaf struct {
 	name string
-	run  func(context.Context) (*analyzer.Report, error)
+	run  func(context.Context, analyzer.Scope) (*analyzer.Report, error)
 }
 
 func leaves(spec analyzer.Spec, prefix string) []leaf {
@@ -98,7 +106,7 @@ func leaves(spec analyzer.Spec, prefix string) []leaf {
 }
 
 // runAll runs every analyzer under the group spec, in order, and renders their reports together.
-func runAll(cmd *cobra.Command, spec analyzer.Spec, all bool) error {
+func runAll(cmd *cobra.Command, spec analyzer.Spec, flags *scopeFlags, all bool) error {
 	var plan []leaf
 	for _, child := range spec.Children {
 		plan = append(plan, leaves(child, "")...)
@@ -112,9 +120,13 @@ func runAll(cmd *cobra.Command, spec analyzer.Spec, all bool) error {
 	if err := confirmPlan(cmd.Context(), u, cmd.CommandPath(), names, all); err != nil {
 		return err
 	}
+	scope, err := flags.resolve(cmd.Context())
+	if err != nil {
+		return err
+	}
 	reports := make([]*analyzer.Report, 0, len(plan))
 	for _, l := range plan {
-		report, err := run(cmd.Context(), cmd.CommandPath()+" "+l.name, l.run)
+		report, err := run(cmd.Context(), cmd.CommandPath()+" "+l.name, scope, l.run)
 		if err != nil {
 			return err
 		}
@@ -145,8 +157,8 @@ func confirmPlan(ctx context.Context, u *ui.UI, path string, names []string, all
 }
 
 // run runs one analyzer and stamps its report with the command that produced it.
-func run(ctx context.Context, name string, analyze func(context.Context) (*analyzer.Report, error)) (*analyzer.Report, error) {
-	report, err := analyze(ctx)
+func run(ctx context.Context, name string, scope analyzer.Scope, analyze func(context.Context, analyzer.Scope) (*analyzer.Report, error)) (*analyzer.Report, error) {
+	report, err := analyze(ctx, scope)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}

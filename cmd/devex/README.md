@@ -103,6 +103,16 @@ devex analyze infrastructure
 devex analyze infrastructure --all
 ```
 
+Scope analyzers to a change with `--path`, `--base`, and `--files`; a group passes them to each analyzer under it.
+`--path` is the checkout (default `.`). `--base <commit>` limits analyzers to the files, and lines, changed in the
+working tree since the merge base of that commit and `HEAD`. `--files a,b` names the files instead, relative to
+`--path`, and cannot be combined with `--base`. Analyzers read files only and run offline: scoping uses the checkout's
+local git history and never touches the network.
+
+```shell
+devex analyze infrastructure s3 --path ./checkout --base origin/main
+```
+
 List the analyzer tree, with canonical names and aliases, without running any analyzer. It writes JSON by default:
 
 ```shell

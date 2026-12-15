@@ -16,6 +16,6 @@ func Spec() analyzer.Spec {
 	}
 }
 
-func analyze(ctx context.Context) (*analyzer.Report, error) {
+func analyze(ctx context.Context, scope analyzer.Scope) (*analyzer.Report, error) {
 	return &analyzer.Report{Summary: "TODO: Implement Me!"}, nil
 }

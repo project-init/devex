@@ -8,7 +8,7 @@ import (
 )
 
 func TestListDescribesTreeWithoutRunning(t *testing.T) {
-	boom := func(context.Context) (*analyzer.Report, error) {
+	boom := func(context.Context, analyzer.Scope) (*analyzer.Report, error) {
 		t.Fatal("list ran an analyzer")
 		return nil, nil
 	}
