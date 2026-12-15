@@ -85,6 +85,13 @@ be piped to agents, so each analyzer writes a JSON report to stdout by default; 
 `findings` is always a list, empty when there are none. `severity` is one of `info`, `low`, `medium`, `high`, or
 `critical`.
 
+A finding in source also sets `file` and `line`, and `end_line` when it spans lines; JSON omits each that is unset. Text
+output shows them as `file:line` (or `file:line-end_line`) in a Location column before the issue.
+
+```json
+{ "resource": "...", "file": "main.tf", "line": 12, "end_line": 20, "severity": "low", "issue": "..." }
+```
+
 - `infrastructure` (alias `infra`) - Analyze cloud infrastructure
   - `s3` - Analyze S3 buckets (not implemented yet)
 

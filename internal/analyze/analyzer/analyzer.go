@@ -69,7 +69,11 @@ const (
 
 // Finding is one issue an analyzer found in a resource.
 type Finding struct {
-	Resource       string   `json:"resource"`
+	Resource string `json:"resource"`
+	// File, Line, and EndLine locate the finding in source. All are optional; EndLine is omitted when unset.
+	File           string   `json:"file,omitempty"`
+	Line           int      `json:"line,omitempty"`
+	EndLine        int      `json:"end_line,omitempty"`
 	Severity       Severity `json:"severity"`
 	Issue          string   `json:"issue"`
 	Recommendation string   `json:"recommendation,omitempty"`
