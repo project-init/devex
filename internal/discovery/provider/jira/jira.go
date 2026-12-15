@@ -304,7 +304,7 @@ func (a *Adapter) executeCreateIssue(
 	fields := map[string]any{
 		"project":     map[string]string{"key": projectKey},
 		"issuetype":   map[string]string{"name": issueType},
-		"summary":     title,
+		"summary":     prefixedTitle(operation.ItemID, title),
 		"description": description,
 		"labels":      labels,
 	}
@@ -337,6 +337,27 @@ func (a *Adapter) executeCreateIssue(
 		URL:  browseURL(target, response.Key),
 		Type: issueType,
 	}, nil
+}
+
+// prefixedTitle puts the item's ID in front of its title, as "[WI-003] Title", so people and tools
+// can name the item without searching for its ID. An empty ID or a title that has it adds nothing.
+func prefixedTitle(item domain.ItemID, title string) string {
+	prefix := "[" + string(item) + "] "
+	if item == "" || strings.HasPrefix(title, prefix) {
+		return title
+	}
+
+	return prefix + title
+}
+
+// updatedTitle is the summary an update writes. Only new issues carry the ID prefix, so an update
+// keeps the prefix on an issue that has it and leaves other issues unprefixed.
+func updatedTitle(item domain.ItemID, title string, current string) string {
+	if item != "" && strings.HasPrefix(current, "["+string(item)+"] ") {
+		return prefixedTitle(item, title)
+	}
+
+	return title
 }
 
 // descriptionDocument renders an operation's description, acceptance criteria, and document link

@@ -331,7 +331,7 @@ func describeUpdate(operation *provider.Operation, issue publishedIssue, desired
 		switch field {
 		case "summary":
 			title, _ := operation.Fields["title"].(string)
-			operation.Diff[field] = provider.FieldChange{Before: issue.summary, After: title}
+			operation.Diff[field] = provider.FieldChange{Before: issue.summary, After: updatedTitle(operation.ItemID, title, issue.summary)}
 		case "labels":
 			operation.Diff[field] = provider.LabelChange(issue.labels, desiredLabels)
 		case "parent":
@@ -368,19 +368,19 @@ func issueState(issue jiraclient.Issue) (publishedIssue, error) {
 	return state, nil
 }
 
-// currentState reads an issue's live digest and stamp in one request.
-func currentState(ctx context.Context, client *jiraclient.Client, issueKey string) (string, provider.Stamp, error) {
+// currentState reads an issue's live digest, summary, and stamp in one request.
+func currentState(ctx context.Context, client *jiraclient.Client, issueKey string) (string, string, provider.Stamp, error) {
 	issue, err := client.GetIssue(ctx, issueKey, []string{"summary", "description"}, []string{propertyKey})
 	if err != nil {
-		return "", provider.Stamp{}, err
+		return "", "", provider.Stamp{}, err
 	}
 	state, err := issueState(*issue)
 	if err != nil {
-		return "", provider.Stamp{}, err
+		return "", "", provider.Stamp{}, err
 	}
 	stamp, err := readStamp(*issue)
 
-	return state.live, stamp, err
+	return state.live, state.summary, stamp, err
 }
 
 // readStamp decodes an issue's stamp. A stamp that no longer decodes, or that has a live digest
@@ -408,7 +408,7 @@ func readStamp(issue jiraclient.Issue) (provider.Stamp, error) {
 // read-back can give. A failure leaves the write standing: the next sync that changes the issue
 // warns that devex cannot tell whether someone edited it, and --force overwrites it.
 func recordLive(ctx context.Context, client *jiraclient.Client, operation provider.Operation, issueKey string) {
-	live, _, err := currentState(ctx, client, issueKey)
+	live, _, _, err := currentState(ctx, client, issueKey)
 	if err != nil {
 		return
 	}
@@ -428,7 +428,7 @@ func (a *Adapter) executeUpdateIssue(
 		return provider.RemoteRef{}, fmt.Errorf("operation %s has no published issue to update", operation.ID)
 	}
 	client := a.getClient(target.Jira.BaseURL)
-	live, stamp, err := currentState(ctx, client, remote.Key)
+	live, summary, stamp, err := currentState(ctx, client, remote.Key)
 	if err != nil {
 		return provider.RemoteRef{}, err
 	}
@@ -477,7 +477,7 @@ func (a *Adapter) executeUpdateIssue(
 			if err != nil {
 				return provider.RemoteRef{}, err
 			}
-			edit.Fields["summary"] = title
+			edit.Fields["summary"] = updatedTitle(operation.ItemID, title, summary)
 		case "description":
 			description, err := a.descriptionDocument(operation, resolved)
 			if err != nil {
