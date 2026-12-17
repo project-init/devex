@@ -92,6 +92,8 @@ output shows them as `file:line` (or `file:line-end_line`) in a Location column 
 { "resource": "...", "file": "main.tf", "line": 12, "end_line": 20, "severity": "low", "issue": "..." }
 ```
 
+- `correctness` - Analyze code for correctness
+  - `go` - Vet-class checks, dropped errors, and nil and concurrency hazards in Go packages (offline)
 - `infrastructure` (alias `infra`) - Analyze cloud infrastructure
   - `s3` - Analyze S3 buckets (not implemented yet)
 
