@@ -95,7 +95,9 @@ output shows them as `file:line` (or `file:line-end_line`) in a Location column 
 - `correctness` - Analyze code for correctness
   - `go` - Vet-class checks, dropped errors, and nil and concurrency hazards in Go packages (offline)
 - `infrastructure` (alias `infra`) - Analyze cloud infrastructure
-  - `s3` - Analyze S3 buckets (not implemented yet)
+  - `iam` - IAM policies in Terraform/OpenTofu files: wildcard actions and resources, privilege escalation, and open
+    trust policies (offline)
+  - `s3` - S3 buckets in Terraform/OpenTofu files: public access, encryption, and lifecycle (offline)
 
 Running a group such as `infrastructure` runs every analyzer under it, in order, and writes their reports as one JSON
 array. It first shows the plan and asks to confirm; `--all` (or `--yes`) skips the question, and without a terminal one
