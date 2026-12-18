@@ -1,5 +1,0 @@
-##@ Security
-
-[tasks."update:advisories"]
-description = "Refresh the vulnerability data embedded in devex analyze security dependencies"
-run = "scripts/update-advisories.sh"
