@@ -13,12 +13,14 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/ecs v1.107.1
 	github.com/charmbracelet/x/ansi v0.12.0
 	github.com/google/go-github/v74 v74.0.0
+	github.com/hashicorp/hcl/v2 v2.26.0
 	github.com/jszwec/csvutil v1.10.2
 	github.com/moby/buildkit v0.35.2
 	github.com/project-init/gommon v0.19.0
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
 	github.com/yuin/goldmark v1.8.7
+	github.com/zclconf/go-cty v1.19.0
 	golang.org/x/mod v0.44.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/term v0.49.0
@@ -32,6 +34,9 @@ require (
 	cloud.google.com/go v0.116.0 // indirect
 	cloud.google.com/go/auth v0.9.3 // indirect
 	cloud.google.com/go/compute/metadata v0.9.0 // indirect
+	github.com/agext/levenshtein v1.2.3 // indirect
+	github.com/apparentlymart/go-textseg/v15 v15.0.0 // indirect
+	github.com/apparentlymart/go-textseg/v17 v17.0.1 // indirect
 	github.com/atotto/clipboard v0.1.4 // indirect
 	github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.7.30 // indirect
 	github.com/aws/aws-sdk-go-v2/feature/ec2/imds v1.20.13 // indirect
@@ -77,6 +82,7 @@ require (
 	github.com/kr/pretty v0.3.1 // indirect
 	github.com/lucasb-eyer/go-colorful v1.4.1 // indirect
 	github.com/mattn/go-runewidth v0.0.31 // indirect
+	github.com/mitchellh/go-wordwrap v1.0.1 // indirect
 	github.com/mitchellh/hashstructure/v2 v2.0.2 // indirect
 	github.com/muesli/cancelreader v0.2.2 // indirect
 	github.com/pkg/errors v0.9.1 // indirect
