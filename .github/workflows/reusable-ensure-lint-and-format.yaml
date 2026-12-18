@@ -18,6 +18,10 @@ jobs:
           experimental: true
           cache: true
 
+      # Ensure we haven't added any dependency vulnerabilities.
+      - name: Analyze Deps
+        run: mise analyze security dependencies
+
       - name: Lint
         run: mise lint
 

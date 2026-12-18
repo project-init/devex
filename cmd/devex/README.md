@@ -98,6 +98,12 @@ output shows them as `file:line` (or `file:line-end_line`) in a Location column 
   - `iam` - IAM policies in Terraform/OpenTofu files: wildcard actions and resources, privilege escalation, and open
     trust policies (offline)
   - `s3` - S3 buckets in Terraform/OpenTofu files: public access, encryption, and lifecycle (offline)
+- `security` - Analyze code for committed secrets and vulnerable dependencies
+  - `dependencies` - Go modules in `go.mod` files with known vulnerabilities, matched against a snapshot of the Go
+    vulnerability database embedded in devex; the report names the snapshot's date. Refresh it with
+    `mise r update:advisories` (offline when run; npm is not covered yet)
+  - `secrets` - Committed credentials and keys, such as cloud access keys, tokens, and private keys, with file and line
+    (offline; values are never printed)
 
 Running a group such as `infrastructure` runs every analyzer under it, in order, and writes their reports as one JSON
 array. It first shows the plan and asks to confirm; `--all` (or `--yes`) skips the question, and without a terminal one
