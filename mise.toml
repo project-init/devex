@@ -4,7 +4,7 @@ go = "1.27.5"
 golangci-lint = "2.16.0"
 
 # Infrastructure
-awscli = { version = "2.44.3", symlink_bins = "true" }
+awscli = { version = "2.44.5", platforms = { windows-arm64 = { bin_path = "Amazon/AWSCLIV2", url = "https://awscli.amazonaws.com/AWSCLIV2-{{ version }}.msi" }, windows-x64 = { bin_path = "Amazon/AWSCLIV2", url = "https://awscli.amazonaws.com/AWSCLIV2-{{ version }}.msi" } }, symlink_bins = "true" }
 goreleaser = "2.20.6"
 
 # Markdown
