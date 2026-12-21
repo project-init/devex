@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -79,6 +80,104 @@ func (c Client) Digest(ctx context.Context, image, tag string) (string, error) {
 	default:
 		return "", fmt.Errorf("%s:%s: registry returned %s", image, tag, resp.Status)
 	}
+}
+
+// TagLister lists the tags a registry publishes for an image.
+type TagLister interface {
+	Tags(ctx context.Context, image string) ([]string, error)
+}
+
+const (
+	tagPageSize = 1000
+	// maxTagPages bounds how many pages Tags follows, so a registry that never ends its listing
+	// cannot stall a run. The largest official images hold a few thousand tags.
+	maxTagPages  = 100
+	maxListBytes = 16 << 20
+)
+
+var nextLink = regexp.MustCompile(`<([^>]*)>\s*;[^,]*\brel="?next"?`)
+
+// Tags returns every tag the registry publishes for image, following the listing's pagination.
+// It returns ErrNotFound for an unknown repository, and ErrAuthRequired when the registry
+// refuses anonymous access.
+func (c Client) Tags(ctx context.Context, image string) ([]string, error) {
+	host, repo := parseImage(image)
+	e := c.tokens.entry(host + "/" + repo)
+	e.mu.Lock()
+	token := e.token
+	e.mu.Unlock()
+
+	base := &url.URL{Scheme: "https", Host: host, Path: "/v2/" + repo + "/tags/list", RawQuery: "n=" + strconv.Itoa(tagPageSize)}
+	next := base.String()
+	var tags []string
+	pages, authorized := 0, false
+	for next != "" {
+		if pages == maxTagPages {
+			return nil, fmt.Errorf("%s: more than %d pages of tags", image, maxTagPages)
+		}
+		resp, err := c.request(ctx, http.MethodGet, next, token)
+		if err != nil {
+			return nil, err
+		}
+		if resp.StatusCode == http.StatusUnauthorized {
+			challenge := resp.Header.Get("WWW-Authenticate")
+			_ = resp.Body.Close()
+			if authorized {
+				// The registry refused the token it just issued: it holds this repository back.
+				return nil, ErrAuthRequired
+			}
+			if token, err = c.token(ctx, challenge, repo); err != nil {
+				return nil, err
+			}
+			authorized = true
+			e.mu.Lock()
+			e.token = token
+			e.mu.Unlock()
+
+			continue
+		}
+		listed, link, err := readTagPage(resp, image)
+		if err != nil {
+			return nil, err
+		}
+		tags = append(tags, listed...)
+		pages++
+		next = ""
+		if link != "" {
+			ref, err := url.Parse(link)
+			if err != nil {
+				return nil, fmt.Errorf("%s: bad tag listing link %q", image, link)
+			}
+			next = base.ResolveReference(ref).String()
+		}
+	}
+
+	return tags, nil
+}
+
+// readTagPage decodes one page of a tag listing and returns the target of its rel="next" link.
+func readTagPage(resp *http.Response, image string) (tags []string, next string, err error) {
+	defer func() { _ = resp.Body.Close() }()
+	switch resp.StatusCode {
+	case http.StatusOK:
+	case http.StatusNotFound:
+		return nil, "", ErrNotFound
+	case http.StatusForbidden:
+		return nil, "", ErrAuthRequired
+	default:
+		return nil, "", fmt.Errorf("%s: tag listing returned %s", image, resp.Status)
+	}
+	var body struct {
+		Tags []string `json:"tags"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxListBytes)).Decode(&body); err != nil {
+		return nil, "", fmt.Errorf("%s: decode tag listing: %w", image, err)
+	}
+	if m := nextLink.FindStringSubmatch(resp.Header.Get("Link")); m != nil {
+		next = m[1]
+	}
+
+	return body.Tags, next, nil
 }
 
 // authorizedHead requests manifest with the repository's cached token, fetching or renewing the
