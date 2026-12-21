@@ -1,7 +1,7 @@
 # Dependencies
 
-Upgrade mise tools, Go modules, Buf dependencies, and Ruby gems, and keep every Go version pin in the repository on one
-version.
+Upgrade mise tools, Go modules, Buf dependencies, Ruby gems, Terraform versions, and Docker image tags, and keep every
+Go version pin in the repository on one version.
 
 A Go project states its Go version in several places: `mise.toml`, the `go.mod` directives, Dockerfile golang images, CI
 `setup-go` steps. Tools that bump one leave the rest behind. `mise upgrade --bump` moves `mise.toml`; Dependabot raises
@@ -49,6 +49,7 @@ A `.sre` directory is optional for these commands. Without one, they run on the 
 | `--buf`           | Move `buf.gen.yaml` plugins and inputs within their policies, regenerate, and refresh `buf.lock`  |
 | `--ruby`          | Run `bundle update` beside each `Gemfile.lock`; it takes no policy                                |
 | `--terraform`     | Move registry module versions in `.tf` files, and providers when `terraform.providers` is set     |
+| `--docker`        | Move versioned image tags in Dockerfiles and compose files within their policies and version caps |
 | `--all`           | Enable the ecosystems in `dependencies.upgrade`                                                   |
 | `--go-version`    | Move Go to this published release, ignoring `target` and waiving existing drift                   |
 | `--dry-run`       | Resolve the target and verify image tags, then print each change and command without running them |
@@ -61,7 +62,7 @@ Every field is optional.
 
 ```yaml
 dependencies:
-  upgrade: [mise, go, buf, ruby, terraform] # what --all runs
+  upgrade: [mise, go, buf, ruby, terraform, docker] # what --all runs
   go:
     target: patch # patch | latest
     directive: none # none | minor | exact
@@ -78,6 +79,10 @@ dependencies:
     constraint: "~>" # ~> | keep; how an exact version is written
     exclude: [] # globs skipped on top of .gitignore
     registry: terraform # terraform | opentofu | both; where a source without a host resolves
+  docker:
+    policies: {} # image → latest | minor | patch | pin
+    versions: {} # image → version it may not leave
+    exclude: [] # globs skipped on top of .gitignore
 ```
 
 ### `target`
@@ -146,6 +151,40 @@ A policy bounds how far one version may move. Every entry without a policy takes
 A policy naming nothing in the repository fails the run, so a typo cannot leave a pin on `latest`. A `mise.policies`
 entry named only by configs mise does not load here, such as `mise.ci.toml` without `MISE_ENV=ci`, warns instead. No
 version ever moves backwards.
+
+### `docker`
+
+`upgrade --docker` moves the versioned image tags in `FROM` lines of Dockerfiles and in the `image:` field of each
+service in compose files (`compose.yaml`, `docker-compose.yml`, and variants such as `docker-compose.override.yaml`) to
+the newest tag that the image's policy and version cap allow.
+
+```yaml
+dependencies:
+  docker:
+    policies: {} # image → latest | minor | patch | pin
+    versions: {} # image → version it may not leave, such as postgres: "18"
+    exclude: [] # globs skipped on top of .gitignore
+```
+
+- **Which tags move.** Only tags that begin with a release version: `18`, `18.3`, `4.8.1`, `v2.1`, and the same with a
+  variant after it, such as `18.3-alpine3.22`, `24-slim`, or `3.12-bookworm`. A tag moves to a tag of the same variant
+  and the same precision, so `18` stays a major tag and `18.1` a minor one. `latest`, tags without a version, date-like
+  tags, tags built from a build arg or variable, and any image written with a `@sha256:` digest stay put, since a digest
+  asks for one exact image.
+- **Alpine.** The alpine release in a tag is part of the variant but moves on its own: `18.3-alpine3.22` becomes
+  `18.3-alpine3.23` once that tag is published.
+- **Policies.** A key matches an image by its last path segment, such as `postgres` for `docker.io/library/postgres`, or
+  by the whole repository when it contains a slash, such as `localstack/localstack`. Unlisted images take `latest`. A
+  key that matches no image fails the run.
+- **Version caps.** An image never leaves the version its tool pins in mise: `postgres = "18"` in a mise config holds
+  `postgres:` tags on major 18, and `node = "24.1"` holds `node:` tags on 24.1. The tool is matched to the image by
+  name, so `aqua:postgres/postgres` caps `postgres`. A `docker.versions` entry covers images with no mise tool, and wins
+  over mise.
+- **Go.** Images that carry the Go toolchain (`go.images`, `golang` by default) are left to `--go`, which keeps them on
+  the Go version the repository uses.
+
+devex lists each image's tags from its registry anonymously. A registry that refuses, or one that lists nothing, leaves
+its images as they are, with a warning. Run `upgrade --docker --dry-run` to see each change first.
 
 ### `mise.policies`
 
@@ -221,8 +260,9 @@ matches both a `v1` and a `/v2` path, with a warning. devex reads no `use` or `r
 | declared            | each `pins` entry                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 A pin keeps its precision: `golang:1.26` stays `golang:1.26` through a patch upgrade, and the tag suffix, such as
-`-alpine3.24`, stays put. devex warns about versions it sees but cannot manage, such as `golang:latest`, a
-`${{ matrix.go }}` expression, or an ARG with no default.
+`-alpine3.24`, stays put, except that its alpine release moves to the newest one published for the new Go version, so
+`golang:1.26.6-alpine3.24` becomes `golang:1.26.9-alpine3.25` when that tag exists. devex warns about versions it sees
+but cannot manage, such as `golang:latest`, a `${{ matrix.go }}` expression, or an ARG with no default.
 
 When an ARG supplies a Dockerfile's version, devex also searches the rest of the repository for that ARG's name. A
 `--build-arg` set in a compose file, workflow, or Makefile overrides the Dockerfile default, and neither `upgrade` nor
@@ -302,9 +342,10 @@ the rollback.
 ### Image tags
 
 devex queries each rewritten tag's registry anonymously before writing. An unpublished tag, such as a new Go release
-that dropped the pinned Alpine suffix, fails the plan and names the tag; choose a new suffix by hand. devex resolves a
-registry named by an ARG through that ARG's default. It cannot query one supplied only as a `--build-arg`, so it writes
-that tag unverified. A registry that needs credentials produces a warning and an unverified tag.
+that dropped the pinned Alpine suffix, fails the plan and names the tag; choose a new suffix by hand. When the registry
+lists tags, the alpine release moves first, so the suffix rarely drops out. devex resolves a registry named by an ARG
+through that ARG's default. It cannot query one supplied only as a `--build-arg`, so it writes that tag unverified. A
+registry that needs credentials produces a warning and an unverified tag.
 
 A digest pin (`@sha256:…`) moves to the new tag's digest, even when the tag text stays the same, as `golang:1.26` does
 across patches. A registry that needs credentials fails the plan for a digest-pinned image that changes tag. When the

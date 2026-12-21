@@ -25,6 +25,7 @@ const (
 	ecosystemBuf       = "buf"
 	ecosystemRuby      = "ruby"
 	ecosystemTerraform = "terraform"
+	ecosystemDocker    = "docker"
 )
 
 func Command() *cobra.Command {
@@ -44,7 +45,7 @@ func upgradeCommand() *cobra.Command {
 		Use:         "upgrade",
 		Annotations: map[string]string{ui.JSONAnnotation: "true"},
 		Short:       "Upgrade dependencies, keeping every Go version pin on one version",
-		Long: `Upgrade mise tools, Go modules, and Buf dependencies.
+		Long: `Upgrade mise tools, Go modules, Buf dependencies, Ruby gems, Terraform versions, and Docker images.
 
 --go moves every Go version pin (mise, go.mod, go.work, Dockerfile golang images, setup-go,
 .go-version, .tool-versions, and declared pins) to one version, then upgrades each module's
@@ -62,7 +63,13 @@ Gemfile sets. It takes no policy.
 
 --terraform rewrites the version of every Terraform or OpenTofu registry module in the tracked
 .tf files, and of each required provider when terraform.providers is true, within the policy
-per source in .sre/dependencies.yaml. It edits only .tf files and runs no init.`,
+per source in .sre/dependencies.yaml. It edits only .tf files and runs no init.
+
+--docker moves the versioned image tags in Dockerfile FROM lines and compose image fields to the
+newest tag of the same variant (-slim, -alpine3.x) that a policy per image in
+.sre/dependencies.yaml allows. An image never leaves the version its mise tool pins, or its
+docker.versions entry. Tags with a digest, no version, or a build arg stay put, and golang images
+follow --go.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			cfg := dependenciesConfig(cmd)
 			if o.all {
@@ -70,8 +77,8 @@ per source in .sre/dependencies.yaml. It edits only .tf files and runs no init.`
 					return err
 				}
 			}
-			if !o.goFlag && !o.miseFlag && !o.bufFlag && !o.rubyFlag && !o.terraformFlag {
-				return errors.New("choose at least one of --go, --mise, --buf, --ruby, --terraform, or --all")
+			if !o.goFlag && !o.miseFlag && !o.bufFlag && !o.rubyFlag && !o.terraformFlag && !o.dockerFlag {
+				return errors.New("choose at least one of --go, --mise, --buf, --ruby, --terraform, --docker, or --all")
 			}
 			if o.goVersion != "" && !o.goFlag {
 				return exitcode.Newf(exitcode.Usage, "--go-version requires --go")
@@ -91,6 +98,7 @@ per source in .sre/dependencies.yaml. It edits only .tf files and runs no init.`
 	cmd.Flags().BoolVar(&o.bufFlag, ecosystemBuf, false, "Upgrade buf.gen.yaml plugins and inputs within their policies, regenerate, and refresh buf.lock")
 	cmd.Flags().BoolVar(&o.rubyFlag, ecosystemRuby, false, "Run bundle update beside each Gemfile.lock")
 	cmd.Flags().BoolVar(&o.terraformFlag, ecosystemTerraform, false, "Upgrade registry module versions in .tf files, and providers when terraform.providers is set")
+	cmd.Flags().BoolVar(&o.dockerFlag, ecosystemDocker, false, "Upgrade image tags in Dockerfiles and compose files within their policies")
 	cmd.Flags().BoolVar(&o.all, "all", false, "Upgrade the ecosystems listed in dependencies.upgrade")
 	cmd.Flags().StringVar(&o.goVersion, "go-version", "", "Move Go to this exact release, overriding the target and any existing drift")
 	cmd.Flags().BoolVar(&o.dryRun, "dry-run", false, "Plan and verify without writing: print each pin change and command")
@@ -125,6 +133,7 @@ type upgradeOptions struct {
 	bufFlag       bool
 	rubyFlag      bool
 	terraformFlag bool
+	dockerFlag    bool
 	all           bool
 	goVersion     string
 	dryRun        bool
@@ -146,8 +155,10 @@ func (o *upgradeOptions) enable(ecosystems []string) error {
 			o.rubyFlag = true
 		case ecosystemTerraform:
 			o.terraformFlag = true
+		case ecosystemDocker:
+			o.dockerFlag = true
 		default:
-			return fmt.Errorf("dependencies.upgrade lists %q; valid values are go, mise, buf, ruby, and terraform", e)
+			return fmt.Errorf("dependencies.upgrade lists %q; valid values are go, mise, buf, ruby, terraform, and docker", e)
 		}
 	}
 
@@ -182,11 +193,14 @@ func defaultEnvironment(cmd *cobra.Command) environment {
 		client.Transport = transport
 	}
 
+	images := registry.NewClient(client)
+
 	return environment{
 		Root:      ".",
 		Run:       gosync.ExecRunner{Stdout: cmd.OutOrStdout(), Stderr: cmd.ErrOrStderr()},
 		Resolver:  goversion.Resolver{Client: client},
-		Registry:  registry.NewClient(client),
+		Registry:  images,
+		Tags:      images,
 		Plugins:   bsr.Client{HTTP: client},
 		Terraform: tfsync.Client{HTTP: client},
 		HasMise:   hasMise(),

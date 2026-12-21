@@ -78,6 +78,13 @@ type Image struct {
 	TagPrefix string
 	// TagSuffix follows the version in the tag, such as "-alpine3.24".
 	TagSuffix string
+	// Alpine is the alpine release the tag names, such as "3.24" for "-alpine3.24", or empty
+	// when the tag names none or the version cannot be located in the file.
+	Alpine string
+	// AlpineSpan locates Alpine within the pin's file.
+	AlpineSpan Span
+	// AlpineLine is the 1-based line holding Alpine.
+	AlpineLine int
 	// Digest is the pinned digest, such as "sha256:…", or empty when the reference is unpinned.
 	Digest string
 	// DigestSpan locates Digest within the pin's file.

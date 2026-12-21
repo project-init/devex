@@ -189,6 +189,7 @@ func (f *dockerfileFinder) literalTag(tag string, tagStart int, img Image) {
 		return
 	}
 	img.TagSuffix = suffix
+	f.locateAlpine(&img, suffix, tagStart+len(raw))
 	f.addPin(span, v, img, "")
 }
 
@@ -209,6 +210,8 @@ func (f *dockerfileFinder) argTag(tag string, tagStart int, ref []int, img Image
 			return
 		}
 		img.TagSuffix = argSuffix + fromSuffix
+		f.locateAlpine(&img, argSuffix, arg.span.Start+len(raw))
+		f.locateAlpine(&img, fromSuffix, tagStart+ref[1])
 		f.addPin(span, v, img, name)
 
 		return
@@ -226,6 +229,8 @@ func (f *dockerfileFinder) argTag(tag string, tagStart int, ref []int, img Image
 			return
 		}
 		img.TagSuffix = defSuffix + fromSuffix
+		f.locateAlpine(&img, defSuffix, tagStart+ref[4]+len(raw))
+		f.locateAlpine(&img, fromSuffix, tagStart+ref[1])
 		f.addPin(span, v, img, "")
 
 		return
@@ -328,4 +333,30 @@ func splitImageRef(ref string) (repo, tag, digest string) {
 	}
 
 	return repo, tag, digest
+}
+
+// IsDockerfile reports whether p names a Dockerfile or Containerfile.
+func IsDockerfile(p string) bool { return isDockerfile(p) }
+
+// MatchImage reports whether repo matches an images entry: by its last path segment, or by the
+// whole repository when the entry contains a slash.
+func MatchImage(images []string, repo string) bool { return matchImage(images, repo) }
+
+// alpineVersion captures the version in an alpine variant of an image tag, such as "3.24" in
+// "1.26.6-alpine3.24".
+var alpineVersion = regexp.MustCompile(`alpine(\d+(?:\.\d+)*)`)
+
+// locateAlpine records on img the alpine version that text holds, which begins at byte offset
+// start. The first alpine version found wins, so a version in an ARG beats one in the FROM line.
+func (f *dockerfileFinder) locateAlpine(img *Image, text string, start int) {
+	if img.Alpine != "" {
+		return
+	}
+	m := alpineVersion.FindStringSubmatchIndex(text)
+	if m == nil {
+		return
+	}
+	img.Alpine = text[m[2]:m[3]]
+	img.AlpineSpan = Span{Start: start + m[2], End: start + m[3]}
+	img.AlpineLine = lineAt(f.offsets, start+m[2])
 }

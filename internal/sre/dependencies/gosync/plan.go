@@ -43,6 +43,9 @@ type Planner struct {
 	Settings Settings
 	Resolver Resolver
 	Registry Registry
+	// Tags lists the tags an image publishes, so an alpine release follows the Go version it
+	// ships with. Nil leaves alpine releases as written.
+	Tags registry.TagLister
 	// Override forces the target version and waives drift between existing pins.
 	Override *goversion.Version
 }
@@ -88,21 +91,27 @@ func (p Planner) Plan(ctx context.Context) (Plan, error) {
 		return Plan{}, fmt.Errorf("the planned versions fail check; devex wrote nothing\n%w", err)
 	}
 
+	// Each image's alpine release moves to the newest published for its new Go version, before
+	// the tags are verified, so verification checks the tags the plan writes.
+	withAlpine, alpineChanges, alpine, alpineWarnings := p.alpineMoves(ctx, found.Pins, planned.Pins)
+	plan.Changes = append(plan.Changes, alpineChanges...)
+	plan.Warnings = append(plan.Warnings, alpineWarnings...)
+
 	var tagProblems []Problem
-	verified := p.resolveDigests(ctx, found.Pins, planned.Pins)
-	for i, pin := range found.Pins {
+	verified := p.resolveDigests(ctx, withAlpine, planned.Pins, alpine)
+	for i, pin := range withAlpine {
 		to := planned.Pins[i].Version
 		changed := to != pin.Version
 		if changed {
 			plan.Changes = append(plan.Changes, Change{File: pin.File, Line: pin.Line, Kind: pin.Kind, Span: pin.Span, From: pin.Version.String(), To: to.String()})
 		}
-		for _, img := range pin.Images {
-			if !verifies(img, changed) {
+		for j, img := range pin.Images {
+			if !verifies(img, changed || alpine[imageKey{i, j}]) {
 				continue
 			}
 			change, warning, problem := p.verifyImage(verified, pin, img, to)
 			switch {
-			case problem != "" && changed:
+			case problem != "" && (changed || alpine[imageKey{i, j}]):
 				tagProblems = append(tagProblems, Problem{Pin: pin, Reason: problem})
 			case problem != "":
 				// The old digest still matches an unchanged tag, so a failed refresh is safe.
@@ -210,12 +219,12 @@ type imageRef struct {
 // resolveDigests looks up, concurrently, every image tag the plan verifies: each rewritten tag,
 // and each digest-pinned tag, whose digest can move even when its text stays put. Many
 // Dockerfiles share one image, so each reference resolves once.
-func (p Planner) resolveDigests(ctx context.Context, from, to []pins.Pin) map[string]lookup.Result[string] {
+func (p Planner) resolveDigests(ctx context.Context, from, to []pins.Pin, alpine map[imageKey]bool) map[string]lookup.Result[string] {
 	refs := map[string]imageRef{}
 	for i, pin := range from {
 		changed := to[i].Version != pin.Version
-		for _, img := range pin.Images {
-			if img.Unresolved || !verifies(img, changed) {
+		for j, img := range pin.Images {
+			if img.Unresolved || !verifies(img, changed || alpine[imageKey{i, j}]) {
 				continue
 			}
 			refs[img.Ref(to[i].Version)] = imageRef{repository: img.Repository, tag: img.Tag(to[i].Version)}

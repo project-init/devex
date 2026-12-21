@@ -383,3 +383,7 @@ func realPath(p string) (string, error) {
 
 	return filepath.EvalSymlinks(abs)
 }
+
+// ToolName reduces a mise tool key to the tool it installs, so docker upgrades can match a
+// tool to the image of the same name.
+func ToolName(key string) string { return toolName(key) }

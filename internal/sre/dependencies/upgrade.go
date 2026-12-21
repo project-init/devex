@@ -17,11 +17,13 @@ import (
 	"github.com/project-init/devex/internal/exitcode"
 	"github.com/project-init/devex/internal/sre/config"
 	"github.com/project-init/devex/internal/sre/dependencies/bufsync"
+	"github.com/project-init/devex/internal/sre/dependencies/dockersync"
 	"github.com/project-init/devex/internal/sre/dependencies/edit"
 	"github.com/project-init/devex/internal/sre/dependencies/gosync"
 	"github.com/project-init/devex/internal/sre/dependencies/goversion"
 	"github.com/project-init/devex/internal/sre/dependencies/misesync"
 	"github.com/project-init/devex/internal/sre/dependencies/pins"
+	"github.com/project-init/devex/internal/sre/dependencies/registry"
 	"github.com/project-init/devex/internal/sre/dependencies/rubysync"
 	"github.com/project-init/devex/internal/sre/dependencies/tfsync"
 	"github.com/project-init/devex/internal/ui"
@@ -36,6 +38,8 @@ type environment struct {
 	Run      gosync.Runner
 	Resolver gosync.Resolver
 	Registry gosync.Registry
+	// Tags lists the tags an image publishes, for alpine releases and docker upgrades.
+	Tags registry.TagLister
 	// Plugins resolves remote buf plugin versions.
 	Plugins bufsync.Registry
 	// Terraform lists module and provider versions.
@@ -53,6 +57,7 @@ type plans struct {
 	mise       misesync.Plan
 	ruby       rubysync.Plan
 	terraform  tfsync.Plan
+	docker     dockersync.Plan
 	buf        bufsync.Plan
 }
 
@@ -97,7 +102,7 @@ func runUpgrade(ctx context.Context, u *ui.UI, o upgradeOptions, cfg config.Depe
 	}
 	// Go and capped mise pins can share a file, and both plans located their spans in its
 	// original text, so they are written together before mise rewrites anything.
-	if err := edit.Apply(env.Root, slices.Concat(p.goPlan.Changes, p.mise.Changes, p.terraform.Changes)); err != nil {
+	if err := edit.Apply(env.Root, slices.Concat(p.goPlan.Changes, p.mise.Changes, p.terraform.Changes, p.docker.Changes)); err != nil {
 		return err
 	}
 	if o.miseFlag {
@@ -207,7 +212,7 @@ func plan(ctx context.Context, o upgradeOptions, cfg config.DependenciesConfigur
 	list := sharedListing(env.Root)
 
 	var p plans
-	var goErr, miseErr, rubyErr, bufErr, tfErr error
+	var goErr, miseErr, rubyErr, bufErr, tfErr, dockerErr error
 	var wg sync.WaitGroup
 	if o.goFlag {
 		wg.Go(func() { goErr = p.planGo(ctx, o, cfg, env, list) })
@@ -233,6 +238,12 @@ func plan(ctx context.Context, o upgradeOptions, cfg config.DependenciesConfigur
 			p.terraform, tfErr = planner.Plan(ctx)
 		})
 	}
+	if o.dockerFlag {
+		wg.Go(func() {
+			planner := dockersync.Planner{Root: env.Root, Policies: cfg.Docker.Policies, Versions: cfg.Docker.Versions, Exclude: append(slices.Clone(cfg.Go.Exclude), cfg.Docker.Exclude...), GoImages: goImages(cfg), Tags: env.Tags, ListFiles: list}
+			p.docker, dockerErr = planner.Plan(ctx)
+		})
+	}
 	if o.bufFlag {
 		wg.Go(func() {
 			planner := bufsync.Planner{Root: env.Root, Policies: cfg.Buf.Policies, Registry: env.Plugins, Run: env.Run, Timeout: networkTimeout, ListFiles: list, GoExclude: cfg.Go.Exclude}
@@ -241,13 +252,22 @@ func plan(ctx context.Context, o upgradeOptions, cfg config.DependenciesConfigur
 	}
 	wg.Wait()
 
-	for _, err := range []error{goErr, miseErr, rubyErr, bufErr, tfErr} {
+	for _, err := range []error{goErr, miseErr, rubyErr, bufErr, tfErr, dockerErr} {
 		if err != nil {
 			return p, err // with the warnings the other ecosystems found
 		}
 	}
 
 	return p, nil
+}
+
+// goImages lists the images the Go upgrade owns.
+func goImages(cfg config.DependenciesConfiguration) []string {
+	if len(cfg.Go.Images) > 0 {
+		return cfg.Go.Images
+	}
+
+	return pins.DefaultImages
 }
 
 func (p *plans) planGo(ctx context.Context, o upgradeOptions, cfg config.DependenciesConfiguration, env environment, list func(string) ([]string, error)) error {
@@ -259,6 +279,7 @@ func (p *plans) planGo(ctx context.Context, o upgradeOptions, cfg config.Depende
 	settings := p.goSettings
 	settings.Discovery.ListFiles = list
 	planner := gosync.Planner{Settings: settings, Resolver: env.Resolver, Registry: env.Registry}
+	planner.Tags = env.Tags
 	if o.goVersion != "" {
 		v, err := goversion.Parse(o.goVersion)
 		if err != nil {
@@ -280,7 +301,7 @@ func (p *plans) planGo(ctx context.Context, o upgradeOptions, cfg config.Depende
 
 // warnings are every ecosystem's planning warnings, go first, then mise, ruby, and buf.
 func (p *plans) warnings() []string {
-	return slices.Concat(p.goPlan.Warnings, p.mise.Warnings, p.ruby.Warnings, p.buf.Warnings, p.terraform.Warnings)
+	return slices.Concat(p.goPlan.Warnings, p.mise.Warnings, p.ruby.Warnings, p.buf.Warnings, p.terraform.Warnings, p.docker.Warnings)
 }
 
 func runCheck(u *ui.UI, cfg config.DependenciesConfiguration, root string) error {
@@ -455,6 +476,12 @@ func printDryRun(out io.Writer, o upgradeOptions, p plans) {
 			_, _ = fmt.Fprintln(out, "  every Terraform version is already current")
 		}
 	}
+	if o.dockerFlag {
+		printEdits(out, p.docker.Changes)
+		if len(p.docker.Changes) == 0 {
+			_, _ = fmt.Fprintln(out, "  every image tag is already current")
+		}
+	}
 	if o.rubyFlag {
 		for _, c := range p.ruby.Commands {
 			_, _ = fmt.Fprintf(out, "%s  (in %s)\n", strings.Join(c.Args, " "), c.Dir)
@@ -516,6 +543,9 @@ func planDocument(o upgradeOptions, p plans) planJSON {
 	if o.terraformFlag {
 		doc.Terraform = &terraformPlanJSON{Changes: changesJSON(p.terraform.Changes)}
 	}
+	if o.dockerFlag {
+		doc.Docker = &dockerPlanJSON{Changes: changesJSON(p.docker.Changes)}
+	}
 	if o.rubyFlag {
 		doc.Ruby = &rubyPlanJSON{Commands: orEmptyCommands(p.ruby.Commands)}
 	}
@@ -537,11 +567,16 @@ type planJSON struct {
 	Mise      *misePlanJSON      `json:"mise,omitempty"`
 	Ruby      *rubyPlanJSON      `json:"ruby,omitempty"`
 	Terraform *terraformPlanJSON `json:"terraform,omitempty"`
+	Docker    *dockerPlanJSON    `json:"docker,omitempty"`
 	Buf       *bufPlanJSON       `json:"buf,omitempty"`
 	Warnings  []string           `json:"warnings"`
 }
 
 type terraformPlanJSON struct {
+	Changes []changeJSON `json:"changes"`
+}
+
+type dockerPlanJSON struct {
 	Changes []changeJSON `json:"changes"`
 }
 

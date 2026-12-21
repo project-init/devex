@@ -61,6 +61,18 @@ func (f *fakeRegistry) serve(w http.ResponseWriter, r *http.Request) {
 
 		return
 	}
+	if r.URL.Path == "/v2/library/golang/tags/list" {
+		// Two pages, linked the way Docker Hub links them.
+		if r.URL.Query().Get("last") == "" {
+			w.Header().Set("Link", `</v2/library/golang/tags/list?last=1.26.9&n=1000>; rel="next"`)
+			_, _ = w.Write([]byte(`{"name":"library/golang","tags":["1.26.8","1.26.9"]}`))
+
+			return
+		}
+		_, _ = w.Write([]byte(`{"name":"library/golang","tags":["1.27.0-alpine3.25"]}`))
+
+		return
+	}
 	if r.URL.Path != "/v2/library/golang/manifests/1.26.9-alpine3.24" {
 		w.WriteHeader(http.StatusNotFound)
 
@@ -303,5 +315,28 @@ func TestRefusedRepositorySettlesAfterOneToken(t *testing.T) {
 	// The first tag: a refused HEAD, a token, a HEAD the token cannot open; later tags one HEAD.
 	if len(f.tokenQueries) != 1 || f.requests != 5 {
 		t.Errorf("token requests = %d, requests = %d; want 1 and 5", len(f.tokenQueries), f.requests)
+	}
+}
+
+func TestTagsFollowsPagination(t *testing.T) {
+	f := newFakeRegistry(t)
+	tags, err := f.client().Tags(context.Background(), f.image())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := strings.Join(tags, ","), "1.26.8,1.26.9,1.27.0-alpine3.25"; got != want {
+		t.Errorf("tags = %s, want %s", got, want)
+	}
+	if len(f.tokenQueries) != 1 {
+		t.Errorf("token queries = %d, want one token for both pages", len(f.tokenQueries))
+	}
+}
+
+func TestTagsReportsRefusedToken(t *testing.T) {
+	f := newFakeRegistry(t)
+	f.private = true
+	_, err := f.client().Tags(context.Background(), f.image())
+	if !errors.Is(err, ErrAuthRequired) {
+		t.Errorf("err = %v, want ErrAuthRequired", err)
 	}
 }
