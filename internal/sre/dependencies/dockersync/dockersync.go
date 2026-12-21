@@ -156,7 +156,7 @@ func (p Planner) Plan(ctx context.Context) (Plan, error) {
 			continue
 		}
 		taken[key] = true
-		plan.Changes = append(plan.Changes, edit.Change{File: r.file, Line: r.line, Span: r.span, From: r.tag, To: next})
+		plan.Changes = append(plan.Changes, edit.Change{File: r.file, Line: r.line, Image: r.repo, Span: r.span, From: r.tag, To: next})
 	}
 
 	return plan, nil
@@ -242,6 +242,12 @@ var (
 	alpinePattern = regexp.MustCompile(`alpine(\d+(?:\.\d+)*)`)
 )
 
+// calendar reports whether the tag's major is a year, as in 2026.12.0.
+func (t tag) calendar() bool {
+	major, _, _ := strings.Cut(t.version, ".")
+	return len(major) == 4
+}
+
 // parseTag splits s into its version and variant. It reports false for tags with no release
 // version, such as latest or bookworm, and for date-like numbers.
 func parseTag(s string) (tag, bool) {
@@ -274,6 +280,11 @@ func choose(current string, pol policy.Policy, versionCap string, tags []string)
 	for _, s := range tags {
 		t, ok := parseTag(s)
 		if !ok || t.prefix != cur.prefix || t.variant != cur.variant || strings.Count(t.version, ".") != strings.Count(cur.version, ".") {
+			continue
+		}
+		// A switch between release numbers and calendar versions, as localstack made from 4.14
+		// to 2026.1, changes the numbering scheme rather than the release, so it never counts.
+		if t.calendar() != cur.calendar() {
 			continue
 		}
 		if !withinCap(t.version, versionCap) {

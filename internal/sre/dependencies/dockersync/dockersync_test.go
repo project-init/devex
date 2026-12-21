@@ -20,7 +20,7 @@ var published = fakeTags{
 	"postgres":              {"17.6", "18", "18.1", "18.3", "18.1-alpine3.22", "18.3-alpine3.22", "18.3-alpine3.23", "18.3-bookworm", "19", "19.0", "latest"},
 	"node":                  {"22-slim", "24-slim", "24.1.0-slim", "latest"},
 	"golang":                {"1.99.0"},
-	"localstack/localstack": {"4.8", "4.9", "4.9.1", "5.0", "latest"},
+	"localstack/localstack": {"4.8", "4.9", "4.9.1", "4.14.0", "5.0", "2026.11", "2026.12", "2026.12.0", "latest"},
 }
 
 func write(t *testing.T, files map[string]string) string {
@@ -119,6 +119,28 @@ func TestAlpineAndVariantsMoveTogether(t *testing.T) {
 	}
 	if got := choose("18.1", policy.Latest, "18", tags); got != "18.3" {
 		t.Errorf("capped choose = %q, want 18.3", got)
+	}
+}
+
+func TestCalendarVersionsStayApart(t *testing.T) {
+	tags := published["localstack/localstack"]
+	tests := []struct{ current, want string }{
+		{"4.8", "5.0"},
+		{"4.14.0", ""},
+		{"2026.11", "2026.12"},
+	}
+	for _, tt := range tests {
+		if got := choose(tt.current, policy.Latest, "", tags); got != tt.want {
+			t.Errorf("choose(%q) = %q, want %q", tt.current, got, tt.want)
+		}
+	}
+}
+
+func TestChangesNameTheirImage(t *testing.T) {
+	root := write(t, map[string]string{"compose.yaml": "services:\n  db:\n    image: postgres:17.6\n"})
+	plan := run(t, root, Planner{})
+	if len(plan.Changes) != 1 || plan.Changes[0].Image != "postgres" {
+		t.Errorf("changes = %+v, want one naming postgres", plan.Changes)
 	}
 }
 

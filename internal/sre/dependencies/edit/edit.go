@@ -21,6 +21,8 @@ type Change struct {
 	Line int
 	// Kind names the pin the change moves, when it moves a Go version pin.
 	Kind pins.Kind
+	// Image names the image whose tag the change moves, when it moves a docker image tag.
+	Image string
 	// Span locates From within File.
 	Span pins.Span
 	// From is the text Span holds when planned.

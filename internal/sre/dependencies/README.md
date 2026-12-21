@@ -170,7 +170,8 @@ dependencies:
   variant after it, such as `18.3-alpine3.22`, `24-slim`, or `3.12-bookworm`. A tag moves to a tag of the same variant
   and the same precision, so `18` stays a major tag and `18.1` a minor one. `latest`, tags without a version, date-like
   tags, tags built from a build arg or variable, and any image written with a `@sha256:` digest stay put, since a digest
-  asks for one exact image.
+  asks for one exact image. A tag never crosses between release numbers and calendar versions (a four-digit major, such
+  as `2026.12.0`), so `localstack/localstack:4.14.0` ignores the `2026.*` tags its project switched to.
 - **Alpine.** The alpine release in a tag is part of the variant but moves on its own: `18.3-alpine3.22` becomes
   `18.3-alpine3.23` once that tag is published.
 - **Policies.** A key matches an image by its last path segment, such as `postgres` for `docker.io/library/postgres`, or
@@ -279,8 +280,8 @@ When an ARG supplies a Dockerfile's version, devex also searches the rest of the
    if mise is on `PATH`, so its shims can run the new Go; it writes no config. devex then confirms every planned edit
    against the file's current text before changing any file. It replaces only the version digits, so comments,
    formatting, mise tool options, and any `go` prefix survive; in `go.mod` and `go.work` that yields the line
-   `go mod edit` would write. A mise lock file, such as `mise.lock` or `mise.ci.lock`, keeps the old Go, so devex warns;
-   run `mise lock` to refresh it.
+   `go mod edit` would write. Each edit prints to stdout as it is written, as `--dry-run` shows it. A mise lock file,
+   such as `mise.lock` or `mise.ci.lock`, keeps the old Go, so devex warns; run `mise lock` to refresh it.
 3. **`--mise`.** Rewrite each tool capped at `minor` or `patch` in place, alongside the Go pins, then run a plain
    `mise upgrade` of the capped tools, installing each within the range its config now names and refreshing `mise.lock`.
    `mise upgrade --bump` follows, with `--exclude` for Go and every tool whose policy is not `latest`. The capped tools

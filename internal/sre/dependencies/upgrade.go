@@ -102,9 +102,12 @@ func runUpgrade(ctx context.Context, u *ui.UI, o upgradeOptions, cfg config.Depe
 	}
 	// Go and capped mise pins can share a file, and both plans located their spans in its
 	// original text, so they are written together before mise rewrites anything.
-	if err := edit.Apply(env.Root, slices.Concat(p.goPlan.Changes, p.mise.Changes, p.terraform.Changes, p.docker.Changes)); err != nil {
+	edits := slices.Concat(p.goPlan.Changes, p.mise.Changes, p.terraform.Changes, p.docker.Changes)
+	if err := edit.Apply(env.Root, edits); err != nil {
 		return err
 	}
+	// Each written edit prints as soon as it lands, so a later failing step still shows what changed.
+	printEdits(u.Out(), edits)
 	if o.miseFlag {
 		u.Status("Upgrading mise tools...")
 		// Install the rewritten pins before mise resolves anything else: an uncapped tool can
@@ -184,6 +187,7 @@ func runUpgrade(ctx context.Context, u *ui.UI, o upgradeOptions, cfg config.Depe
 		if err := edit.Apply(env.Root, changes); err != nil {
 			return err
 		}
+		printEdits(u.Out(), changes)
 		// Deps move first, so generation sees them. A moved buf.lock can change what any template
 		// generates, so every template regenerates then.
 		before := readLocks(env.Root, p.buf.DepModules)
@@ -621,11 +625,12 @@ type bufPlanJSON struct {
 }
 
 type changeJSON struct {
-	File string `json:"file"`
-	Line int    `json:"line"`
-	Kind string `json:"kind,omitempty"`
-	From string `json:"from"`
-	To   string `json:"to"`
+	File  string `json:"file"`
+	Line  int    `json:"line"`
+	Kind  string `json:"kind,omitempty"`
+	Image string `json:"image,omitempty"`
+	From  string `json:"from"`
+	To    string `json:"to"`
 }
 
 type followJSON struct {
@@ -647,7 +652,7 @@ func orEmpty[T any](s []T) []T {
 func changesJSON(changes []edit.Change) []changeJSON {
 	out := make([]changeJSON, len(changes))
 	for i, c := range changes {
-		out[i] = changeJSON{File: c.File, Line: c.Line, Kind: string(c.Kind), From: c.From, To: c.To}
+		out[i] = changeJSON{File: c.File, Line: c.Line, Kind: string(c.Kind), Image: c.Image, From: c.From, To: c.To}
 	}
 	return out
 }
@@ -671,6 +676,8 @@ func printEdits(out io.Writer, changes []edit.Change) {
 		kind := ""
 		if c.Kind != "" {
 			kind = string(c.Kind) + "\t"
+		} else if c.Image != "" {
+			kind = c.Image + "\t"
 		}
 		_, _ = fmt.Fprintf(w, "  %s:%d\t%s%s → %s\n", c.File, c.Line, kind, c.From, c.To)
 	}
