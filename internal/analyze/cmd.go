@@ -9,6 +9,7 @@ import (
 	"github.com/project-init/devex/internal/analyze/correctness"
 	"github.com/project-init/devex/internal/analyze/infrastructure"
 	"github.com/project-init/devex/internal/analyze/security"
+	"github.com/project-init/devex/internal/analyze/ux"
 	"github.com/project-init/devex/internal/ui"
 	"github.com/spf13/cobra"
 )
@@ -50,6 +51,7 @@ func analyzers() []analyzer.Spec {
 		correctness.Spec(),
 		infrastructure.Spec(),
 		security.Spec(),
+		ux.Spec(),
 	}
 }
 

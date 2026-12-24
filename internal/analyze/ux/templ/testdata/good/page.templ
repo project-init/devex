@@ -1,0 +1,18 @@
+package good
+
+const banner = "<b>hello</b>"
+
+templ Page(title string, items []string) {
+	<h1>{ title }</h1>
+	@templ.Raw(banner)
+	<ul>
+		for _, item := range items {
+			<li>{ item }</li>
+		}
+	</ul>
+	@Footer()
+}
+
+templ Footer() {
+	<footer>done</footer>
+}

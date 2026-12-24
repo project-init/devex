@@ -1,0 +1,12 @@
+package bad
+
+templ Page(title string, bio string, items []string) {
+	<h1>{ title }</h1>
+	<div>@templ.Raw(bio)</div>
+	<ul>
+		for _, item := range items {
+			<li>{ templ.Raw(item) }</li>
+		}
+	</ul>
+	<a href={ templ.SafeURL(title) }>link</a>
+}

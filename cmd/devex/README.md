@@ -104,6 +104,9 @@ output shows them as `file:line` (or `file:line-end_line`) in a Location column 
     `mise r update:advisories` (offline when run; npm is not covered yet)
   - `secrets` - Committed credentials and keys, such as cloud access keys, tokens, and private keys, with file and line
     (offline; values are never printed)
+- `ux` - Analyze user-facing code
+  - `templ` - `.templ` files: parse errors, `templ.Raw`, `templ.SafeURL`, and similar calls fed from a component's
+    parameter (cross-site scripting), and components nothing in the repository calls (offline)
 
 Running a group such as `infrastructure` runs every analyzer under it, in order, and writes their reports as one JSON
 array. It first shows the plan and asks to confirm; `--all` (or `--yes`) skips the question, and without a terminal one
