@@ -16,9 +16,11 @@ require (
 	github.com/hashicorp/hcl/v2 v2.26.0
 	github.com/jszwec/csvutil v1.10.2
 	github.com/moby/buildkit v0.35.2
+	github.com/pganalyze/pg_query_go/v6 v6.2.5
 	github.com/project-init/gommon v0.22.0
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
+	github.com/wasilibs/go-pgquery v0.0.0-20261224024513-1076f2164d90
 	github.com/yuin/goldmark v1.8.8
 	github.com/zclconf/go-cty v1.20.1
 	golang.org/x/mod v0.44.0
@@ -88,6 +90,8 @@ require (
 	github.com/pkg/errors v0.9.1 // indirect
 	github.com/planetscale/vtprotobuf v0.6.1-0.20240319094008-0393e58bdf10 // indirect
 	github.com/rivo/uniseg v0.4.8-0.20261110175422-3a370411ca06 // indirect
+	github.com/tetratelabs/wazero v1.12.0 // indirect
+	github.com/wasilibs/wazero-helpers v0.0.0-20250123031827-cd30c44769bb // indirect
 	github.com/xo/terminfo v1.0.0 // indirect
 	go.opencensus.io v0.24.0 // indirect
 	golang.org/x/crypto v0.61.0 // indirect

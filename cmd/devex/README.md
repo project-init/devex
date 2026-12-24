@@ -113,6 +113,9 @@ of them is required.
 # One analyzer.
 devex analyze infrastructure s3
 
+# Unsafe Postgres migrations under any migrations directory.
+devex analyze db postgres-migrations
+
 # Network exposure: internet-open security groups, public databases, and HTTP listeners.
 devex analyze infrastructure network
 
