@@ -1,0 +1,15 @@
+package views
+
+templ Page(src string, id string) {
+	<main>
+		<img src={ src } alt="Logo"/>
+		<img src={ src } alt=""/>
+		<label for="q">Search</label>
+		<input id="q" type="text" name="q"/>
+		<input type="hidden" name="csrf"/>
+		<label>Name <input type="text" name="n"/></label>
+		<div onclick="go()" role="button" tabindex="0">Go</div>
+		<button class="icon" aria-label="Close"></button>
+		<button>{ id }</button>
+	</main>
+}

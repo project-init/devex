@@ -108,6 +108,8 @@ output shows them as `file:line` (or `file:line-end_line`) in a Location column 
   - `secrets` - Committed credentials and keys, such as cloud access keys, tokens, and private keys, with file and line
     (offline; values are never printed)
 - `ux` - Analyze user-facing code
+  - `accessibility` - `.templ` and `.html` markup: `img` without `alt`, form controls without a label, click handlers on
+    `div` or `span` without a role and tabindex, and buttons or links with no text (offline)
   - `templ` - `.templ` files: parse errors, `templ.Raw`, `templ.SafeURL`, and similar calls fed from a component's
     parameter (cross-site scripting), and components nothing in the repository calls (offline)
 
