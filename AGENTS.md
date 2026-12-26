@@ -54,7 +54,8 @@ code analysis, SRE operations, localization management, discovery planning, and 
 - Formatting uses `go fmt ./...` for Go and Prettier for Markdown/YAML/TOML. Prettier config is synced by
   `scripts/sync-prettier-config.sh`.
 - Linting uses `golangci-lint` configured by `.golangci.yaml`.
-- Tests run with `go test ./... -v`.
+- Tests run through `mise test`, which uses `gotestsum` to show `go test -v` output and list failed tests with their
+  output at the bottom.
 
 ## Shared Dependencies
 
