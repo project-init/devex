@@ -1,0 +1,8 @@
+name: ci
+on: pull_request
+jobs:
+  buf:
+    runs-on: ubuntu-latest
+    steps:
+      - run: buf lint
+      - run: buf breaking --against ".git#branch=main"

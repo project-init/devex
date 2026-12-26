@@ -1,0 +1,7 @@
+syntax = "proto3";
+
+package weak.v1;
+
+message Small {
+  string id = 1;
+}

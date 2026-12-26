@@ -92,9 +92,13 @@ output shows them as `file:line` (or `file:line-end_line`) in a Location column 
 { "resource": "...", "file": "main.tf", "line": 12, "end_line": 20, "severity": "low", "issue": "..." }
 ```
 
-- `api` - Analyze API handlers
+- `api` - Analyze API handlers and definitions
   - `connect` - Go implementations of generated Connect handlers: errors that are not a `*connect.Error` (the client
     sees Unknown), goroutines started with the request context, and handlers created without an interceptor (offline)
+  - `protobuf` - buf setup when a `.proto` or buf file changed (buf.yaml, lint at STANDARD or stricter with only
+    optional exceptions, breaking detection, CI running `buf lint` and `buf breaking`) and message design in `.proto`
+    files: more than 30 fields, large fields mixed with more than 10 scalar fields, and oversized oneofs or nested
+    messages (offline; runs no buf binary)
 - `correctness` - Analyze code for correctness
   - `go` - Vet-class checks, dropped errors, and nil and concurrency hazards in Go packages (offline)
 - `infrastructure` (alias `infra`) - Analyze cloud infrastructure

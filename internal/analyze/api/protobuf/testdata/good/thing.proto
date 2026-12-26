@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package good.v1;
+
+enum Kind {
+  KIND_UNSPECIFIED = 0;
+}
+
+message Summary {
+  int32 f1 = 1;
+  int32 f2 = 2;
+  int32 f3 = 3;
+  int32 f4 = 4;
+  int32 f5 = 5;
+  int32 f6 = 6;
+  int32 f7 = 7;
+  int32 f8 = 8;
+  int32 f9 = 9;
+  int32 f10 = 10;
+  Kind kind = 11;
+  repeated string tags = 12;
+}
+
+message Detail {
+  bytes blob = 1;
+  map<string, string> labels = 2;
+  repeated Summary items = 3;
+}
