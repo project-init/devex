@@ -1,4 +1,4 @@
 ##@ Testing
 
 [tasks.test]
-run = "scripts/test.sh"
+run = "gotestsum --format standard-verbose -- ./..."
