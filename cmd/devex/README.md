@@ -122,6 +122,9 @@ devex analyze infrastructure s3
 # Network exposure: internet-open security groups, public databases, and HTTP listeners.
 devex analyze infrastructure network
 
+# ECS task definitions: health checks, image tags, logging, privileged containers, secrets, and sizing.
+devex analyze infrastructure ecs
+
 # Every infrastructure analyzer, after confirming the plan.
 devex analyze infrastructure
 
