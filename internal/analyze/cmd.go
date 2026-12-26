@@ -8,6 +8,7 @@ import (
 	"github.com/project-init/devex/internal/analyze/analyzer"
 	"github.com/project-init/devex/internal/analyze/api"
 	"github.com/project-init/devex/internal/analyze/correctness"
+	"github.com/project-init/devex/internal/analyze/db"
 	"github.com/project-init/devex/internal/analyze/infrastructure"
 	"github.com/project-init/devex/internal/analyze/security"
 	"github.com/project-init/devex/internal/analyze/ux"
@@ -51,6 +52,7 @@ func analyzers() []analyzer.Spec {
 	return []analyzer.Spec{
 		api.Spec(),
 		correctness.Spec(),
+		db.Spec(),
 		infrastructure.Spec(),
 		security.Spec(),
 		ux.Spec(),
