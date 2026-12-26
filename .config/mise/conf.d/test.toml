@@ -1,4 +1,4 @@
 ##@ Testing
 
 [tasks.test]
-run = "go test ./... -v"
+run = "scripts/test.sh"
