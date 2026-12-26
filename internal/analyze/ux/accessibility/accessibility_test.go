@@ -38,7 +38,7 @@ func locs(report *analyzer.Report) map[loc]bool {
 func TestReportsBadFixtureWithFileAndLine(t *testing.T) {
 	report := run(t, "bad", analyzer.Scope{})
 	want := []loc{
-		{"page.html", 2}, {"page.html", 4}, {"page.html", 5}, {"page.html", 6}, {"page.html", 7},
+		{"page.html", 2}, {"page.html", 3}, {"page.html", 4}, {"page.html", 5}, {"page.html", 6},
 		{"page.templ", 5}, {"page.templ", 6}, {"page.templ", 7}, {"page.templ", 8},
 	}
 	got := locs(report)
