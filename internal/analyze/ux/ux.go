@@ -4,6 +4,7 @@ package ux
 import (
 	"github.com/project-init/devex/internal/analyze/analyzer"
 	"github.com/project-init/devex/internal/analyze/ux/accessibility"
+	"github.com/project-init/devex/internal/analyze/ux/htmx"
 	"github.com/project-init/devex/internal/analyze/ux/templ"
 )
 
@@ -12,6 +13,6 @@ func Spec() analyzer.Spec {
 	return analyzer.Spec{
 		Use:      "ux",
 		Short:    "Analyze user-facing code",
-		Children: []analyzer.Spec{accessibility.Spec(), templ.Spec()},
+		Children: []analyzer.Spec{accessibility.Spec(), htmx.Spec(), templ.Spec()},
 	}
 }
