@@ -100,6 +100,8 @@ output shows them as `file:line` (or `file:line-end_line`) in a Location column 
 - `infrastructure` (alias `infra`) - Analyze cloud infrastructure
   - `iam` - IAM policies in Terraform/OpenTofu files: wildcard actions and resources, privilege escalation, and open
     trust policies (offline)
+  - `terraform-modules` - Terraform/OpenTofu module hygiene: tflint setup, unpinned module sources, untyped or
+    undescribed variables, and changed defaults that callers leave unset (offline; runs no tflint)
   - `s3` - S3 buckets in Terraform/OpenTofu files: public access, encryption, and lifecycle (offline)
 - `security` - Analyze code for committed secrets and vulnerable dependencies
   - `dependencies` - Go modules in `go.mod` files with known vulnerabilities, matched against a snapshot of the Go
