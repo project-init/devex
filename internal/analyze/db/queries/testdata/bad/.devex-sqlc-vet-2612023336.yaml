@@ -1,0 +1,15 @@
+rules:
+  - message: DELETE needs a WHERE
+    name: no-unscoped-delete
+    rule: query.sql.contains("DELETE") && !query.sql.contains("WHERE")
+sql:
+  - engine: postgresql
+    gen:
+      go:
+        out: db
+        package: db
+    queries: queries.sql
+    rules:
+      - no-unscoped-delete
+    schema: schema.sql
+version: "2"
