@@ -5,6 +5,7 @@ import (
 	"github.com/project-init/devex/internal/analyze/analyzer"
 	"github.com/project-init/devex/internal/analyze/infrastructure/ecs"
 	"github.com/project-init/devex/internal/analyze/infrastructure/iam"
+	"github.com/project-init/devex/internal/analyze/infrastructure/modules"
 	"github.com/project-init/devex/internal/analyze/infrastructure/network"
 	"github.com/project-init/devex/internal/analyze/infrastructure/s3"
 )
@@ -15,6 +16,6 @@ func Spec() analyzer.Spec {
 		Use:      "infrastructure",
 		Aliases:  []string{"infra"},
 		Short:    "Analyze cloud infrastructure",
-		Children: []analyzer.Spec{ecs.Spec(), iam.Spec(), network.Spec(), s3.Spec()},
+		Children: []analyzer.Spec{ecs.Spec(), iam.Spec(), modules.Spec(), network.Spec(), s3.Spec()},
 	}
 }
