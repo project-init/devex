@@ -1,0 +1,11 @@
+package main
+
+templ Page() {
+	<div id="list"></div>
+	<button hx-get="/items/delete" hx-target="#list">Delete</button>
+	<button hx-get="/items/updateName" hx-target="#missing">Update</button>
+	<button hx-delete="/items/1" hx-target="#list">Remove</button>
+	<form hx-post="/items">
+		<input name="title"/>
+	</form>
+}
