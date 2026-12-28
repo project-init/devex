@@ -1,0 +1,52 @@
+syntax = "proto3";
+
+package bad.v1;
+
+message Wide {
+  string f1 = 1;
+  string f2 = 2;
+  string f3 = 3;
+  string f4 = 4;
+  string f5 = 5;
+  string f6 = 6;
+  string f7 = 7;
+  string f8 = 8;
+  string f9 = 9;
+  string f10 = 10;
+  string f11 = 11;
+  string f12 = 12;
+  string f13 = 13;
+  string f14 = 14;
+  string f15 = 15;
+  string f16 = 16;
+  string f17 = 17;
+  string f18 = 18;
+  string f19 = 19;
+  string f20 = 20;
+  string f21 = 21;
+  string f22 = 22;
+  string f23 = 23;
+  string f24 = 24;
+  string f25 = 25;
+  string f26 = 26;
+  string f27 = 27;
+  string f28 = 28;
+  string f29 = 29;
+  string f30 = 30;
+  string f31 = 31;
+}
+
+message Mixed {
+  bytes blob = 1;
+  int32 f2 = 2;
+  int32 f3 = 3;
+  int32 f4 = 4;
+  int32 f5 = 5;
+  int32 f6 = 6;
+  int32 f7 = 7;
+  int32 f8 = 8;
+  int32 f9 = 9;
+  int32 f10 = 10;
+  int32 f11 = 11;
+  int32 f12 = 12;
+}
