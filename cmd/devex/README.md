@@ -101,6 +101,11 @@ output shows them as `file:line` (or `file:line-end_line`) in a Location column 
     messages (offline; runs no buf binary)
 - `correctness` - Analyze code for correctness
   - `go` - Vet-class checks, dropped errors, and nil and concurrency hazards in Go packages (offline)
+- `db` - Analyze databases
+  - `postgres-migrations` - Unsafe Postgres migration rules (offline)
+  - `queries` - Queries run inside a loop over rows in Go files (N+1: `for rows.Next()` or a range over a value named
+    for rows, calling `Query`, `QueryRow`, `Exec`, or their sqlx variants), and sqlc list queries (`-- name: X :many`)
+    in `.sql` files that SELECT with no `WHERE` or `LIMIT` (offline). It does not run `sqlc vet`
 - `infrastructure` (alias `infra`) - Analyze cloud infrastructure
   - `iam` - IAM policies in Terraform/OpenTofu files: wildcard actions and resources, privilege escalation, and open
     trust policies (offline)
