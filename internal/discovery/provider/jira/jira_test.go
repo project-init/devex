@@ -679,3 +679,49 @@ func TestTrackingIssueKey(t *testing.T) {
 		})
 	}
 }
+
+func hierarchyBundle() provider.PlanInput {
+	return provider.PlanInput{WorkBreakdown: &domain.WorkBreakdown{
+		Discovery: domain.DiscoveryRef{ID: "audit", Document: "discovery.md"},
+		Items: []domain.WorkItem{
+			{ID: "WI-001", Kind: domain.KindInitiative, Title: "Epic", Description: "Epic."},
+			{ID: "WI-002", Kind: domain.KindTask, Parent: "WI-001", Title: "Outer", Description: "Outer."},
+			{ID: "WI-003", Kind: domain.KindTask, Parent: "WI-002", Title: "Inner", Description: "Inner."},
+		},
+	}}
+}
+
+func TestPlanRejectsTaskUnderTaskUnlessFlattened(t *testing.T) {
+	adapter := NewWithClient(nil, "user@example.com", "token")
+	target := jiraTarget("https://jira.test")
+	for _, fallback := range []string{"", "error"} {
+		target.Jira.HierarchyFallback = fallback
+		_, _, err := adapter.Plan(context.Background(), hierarchyBundle(), target)
+		if err == nil || !strings.Contains(err.Error(), "WI-003") {
+			t.Fatalf("fallback %q: err = %v, want one naming WI-003", fallback, err)
+		}
+	}
+
+	target.Jira.HierarchyFallback = "flatten"
+	operations, warnings, err := adapter.Plan(context.Background(), hierarchyBundle(), target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inner := operations[2]
+	if inner.Fields["parent_item_id"] != "WI-001" || strings.Join(inner.DependsOn, ",") != "create-WI-001" {
+		t.Fatalf("inner = %#v, want it under WI-001", inner)
+	}
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "WI-003") {
+		t.Fatalf("warnings = %v", warnings)
+	}
+}
+
+func TestPlanKeepsValidHierarchy(t *testing.T) {
+	input := hierarchyBundle()
+	input.WorkBreakdown.Items[2].Parent = "WI-001"
+	target := jiraTarget("https://jira.test")
+	operations, warnings, err := NewWithClient(nil, "user@example.com", "token").Plan(context.Background(), input, target)
+	if err != nil || len(warnings) != 0 || operations[2].Fields["parent_item_id"] != "WI-001" {
+		t.Fatalf("operations = %v, warnings = %v, err = %v", operations, warnings, err)
+	}
+}
