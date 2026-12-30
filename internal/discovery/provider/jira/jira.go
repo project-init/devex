@@ -86,9 +86,14 @@ func (a *Adapter) Plan(
 	}
 	linkType := linkTypeFor(target)
 	trackingKey := trackingIssueKey(input.TrackingURL, target.Jira.BaseURL)
+	parents, hierarchyWarnings, err := resolveParents(ordered, target)
+	if err != nil {
+		return nil, nil, err
+	}
 	operations := make([]provider.Operation, 0, len(ordered))
 	links := make([]provider.Operation, 0, len(ordered))
 	for _, item := range ordered {
+		item.Parent = parents[item.ID]
 		issueType := jiraIssueType(item.Kind, target.Jira.KindMapping)
 		labels := provider.UniqueSorted(append(
 			[]string{generatedLabel, workBreakdown.Discovery.ID},
@@ -127,7 +132,7 @@ func (a *Adapter) Plan(
 			},
 		})
 	}
-	var warnings []string
+	warnings := hierarchyWarnings
 	if warning := linkPermissionWarning(links); warning != "" {
 		warnings = append(warnings, warning)
 	}
@@ -538,3 +543,72 @@ func fieldStringSlice(operation provider.Operation, name string) ([]string, erro
 
 // MaxConcurrent lets apply run four operations at once; the adapter guards its shared state.
 func (a *Adapter) MaxConcurrent() int { return 4 }
+
+// issueLevel ranks an issue type in Jira's hierarchy: 0 for an Epic, 1 for a standard type, and 2
+// for a Sub-task.
+func issueLevel(issueType string) int {
+	switch strings.ToLower(issueType) {
+	case "epic":
+		return 0
+	case "sub-task", "subtask":
+		return 2
+	default:
+		return 1
+	}
+}
+
+// parentAccepts reports whether Jira accepts a child of childType under a parent of parentType:
+// an Epic above a standard type, and a standard type above a Sub-task.
+func parentAccepts(parentType, childType string) bool {
+	return issueLevel(childType) == issueLevel(parentType)+1
+}
+
+// resolveParents returns each item's parent after checking it against Jira's hierarchy. Under
+// hierarchy_fallback flatten, an item whose parent Jira rejects moves to its nearest ancestor Jira
+// accepts, with a warning; otherwise planning fails naming the item.
+func resolveParents(items []domain.WorkItem, target config.Target) (map[domain.ItemID]domain.ItemID, []string, error) {
+	byID := make(map[domain.ItemID]domain.WorkItem, len(items))
+	for _, item := range items {
+		byID[item.ID] = item
+	}
+	typeOf := func(item domain.WorkItem) string {
+		return jiraIssueType(item.Kind, target.Jira.KindMapping)
+	}
+	parents := make(map[domain.ItemID]domain.ItemID, len(items))
+	var warnings []string
+	for _, item := range items {
+		parents[item.ID] = item.Parent
+		parent, exists := byID[item.Parent]
+		if item.Parent == "" || !exists {
+			continue
+		}
+		issueType := typeOf(item)
+		if parentAccepts(typeOf(parent), issueType) {
+			continue
+		}
+		if target.Jira.HierarchyFallback != "flatten" {
+			return nil, nil, fmt.Errorf(
+				"item %s (%s) cannot sit under %s (%s): Jira does not accept it; "+
+					"set jira.hierarchy_fallback to flatten to reparent it",
+				item.ID, issueType, parent.ID, typeOf(parent),
+			)
+		}
+		var newParent domain.ItemID
+		for ancestor, ok := byID[parent.Parent]; ok; ancestor, ok = byID[ancestor.Parent] {
+			if parentAccepts(typeOf(ancestor), issueType) {
+				newParent = ancestor.ID
+				break
+			}
+		}
+		parents[item.ID] = newParent
+		destination := "no parent"
+		if newParent != "" {
+			destination = string(newParent)
+		}
+		warnings = append(warnings, fmt.Sprintf(
+			"Item %s (%s) cannot sit under %s (%s) in Jira; hierarchy_fallback flatten moves it under %s.",
+			item.ID, issueType, parent.ID, typeOf(parent), destination,
+		))
+	}
+	return parents, warnings, nil
+}
